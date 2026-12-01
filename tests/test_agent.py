@@ -84,6 +84,21 @@ class AgentCommandTests(unittest.TestCase):
         self.cli('comment', '--port', self.port, 'resolve', old['id'])
         self.assertIn('[done]', self.cli('comment', '--port', self.port, 'list', 'sample'))
 
+    def test_watch_once_and_guide(self):
+        waiting = self.api('/api/comments', 'POST', {'doc': 'sample', 'body': 'Still open'})
+        result = subprocess.run([sys.executable, '-m', 'artifact_manager', 'watch', '--group', 'Samples', '--session',
+                                 'polling', '--once', '--port', self.port], capture_output=True, text=True,
+                                env=self.env, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "WATCHING 'Samples' as session polling",
+            f"UNHANDLED NEW COMMENT [sample] id={waiting['id']} by Reviewer on '(page)': Still open"])
+        self.assertEqual(self.api('/api/leases'), {})  # --once leaves the group free for the next session
+        guide = self.cli('guide')
+        self.assertIn('# Artifact Manager: guide for coding agents', guide)
+        self.assertIn('artifact-manager comment reply', guide)
+        self.assertIn(str(ROOT / 'artifact_manager' / 'templates'), guide)
+
     def test_errors_are_reported(self):
         result = subprocess.run([sys.executable, '-m', 'artifact_manager', 'comment', '--port', self.port, 'items',
                                  'no-such-page'], capture_output=True, text=True, env=self.env, timeout=30)

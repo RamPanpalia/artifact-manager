@@ -32,4 +32,4 @@ packages = ["artifact_manager"]
 
 # The source archive leaves out the tests.
 [tool.hatch.build.targets.sdist]
-include = ["artifact_manager", "README.md", "LICENSE", "pyproject.toml", "docs"]
+include = ["artifact_manager", "README.md", "LICENSE", "AGENTS.md", "pyproject.toml", "docs"]

@@ -2,6 +2,10 @@
 
 Review agent-generated work in a local browser: open a page made from a template, comment on it, and let your coding agent read and answer the comments.
 
+![A Confluence-style doc in Artifact Manager: a highlighted sentence with a reviewer's comment, Claude's reply marked addressed, and a second comment Claude is replying to](docs/images/confluence-doc.png)
+
+*The Confluence doc template. Select text to comment; your coding agent watches the page and replies in the thread.*
+
 ## Run
 
 With Python 3.10 or newer, install it from this directory, then run the `artifact-manager` command from anywhere:
@@ -23,28 +27,39 @@ The home page lists the templates; pick one to see its pages. The bundled sample
 
 Every page has the comments panel on the right: select text and use the **Comment** button beside it, or, on a PR review, a card's **Comment** button. Templates without their own page sidebar get a button in the top-left corner that lists the template's pages. See [template authoring](docs/templates.md) to add your own.
 
-## Agents
+## Use it with your coding agent
 
-Your coding agent watches a group of pages for comments and answers them on the page. Pages are grouped by `data-group` on their `<body>` (the samples are in "Samples"). Run the watcher in the background and give it a session id that stays the same each time it restarts:
+Your agent reads and answers the comments with the `artifact-manager` command. `artifact-manager guide` prints the full instructions for agents: watching a group of pages, how to handle each kind of comment, PR review items, and creating pages. Point your agent at it from the instruction file it reads in **your** project:
+
+| Agent | Reads | Add |
+|---|---|---|
+| Claude Code | `CLAUDE.md` | the snippet below to `CLAUDE.md` (or put it in `AGENTS.md` and add the line `@AGENTS.md` to `CLAUDE.md`) |
+| Codex | `AGENTS.md` | the snippet below to `AGENTS.md` |
+| pi | `AGENTS.md` or `CLAUDE.md` | the snippet below to either |
+| Other agents | usually `AGENTS.md` | the snippet below to the file your agent reads |
+
+```markdown
+## Review comments (Artifact Manager)
+
+I review your work as pages in Artifact Manager (http://127.0.0.1:8877/) and leave comments there.
+Before watching, answering, or creating review pages, run `artifact-manager guide` and follow it.
+```
+
+Then ask the agent, for example, "watch the comments on Samples". The commands it uses:
 
 ```sh
 artifact-manager watch --list                                   # groups, pages, unanswered comments, who is watching
-artifact-manager watch --group "Samples" --session <id>         # one line per new comment or reply
+artifact-manager watch --group "Samples" --session <id>         # one line per new comment or reply, in the background
+artifact-manager watch --group "Samples" --session <id> --once  # what is waiting, for agents that can't stream output
+artifact-manager comment reply <comment-id> "Done: ..."         # reply as the agent
+artifact-manager comment addressed <comment-id>                 # also: resolve, working, list, status, items
 ```
 
-On start the watcher also prints anything still unanswered (`UNHANDLED ...`). Only one session answers a group at a time; another session gets `GROUP HELD ...` unless it passes `--take-over`.
+How it runs differs by agent only in the background step. Claude Code streams the watcher with its Monitor tool and is woken for each new comment. An agent that can run a background process and read its output does the same. Otherwise it checks with `--once` when you ask it to. An idle watch never calls a model.
 
-To answer:
+Only one session answers a group of pages at a time, so two agents never reply to the same comment. Replies show under the agent's name: Claude, OpenAI, or Agent (set `ARTIFACT_MANAGER_AGENT` to choose). These commands use the same API and print the same lines as the original docs viewer's `watch_comments.py` and `comment.py`.
 
-```sh
-artifact-manager comment reply <comment-id> "Done: ..."         # reply as the agent (--to-latest nests under the last reply)
-artifact-manager comment addressed <comment-id>                 # or: resolve, working
-artifact-manager comment list [doc]
-artifact-manager comment status <doc> changed c1                # PR review item status: open, requested, changed, resolved, ignored
-artifact-manager comment items <doc>
-```
-
-These use the same local API and print the same lines as the original docs viewer's `watch_comments.py` and `comment.py`, so instructions written for those carry over. Replies are posted as Claude, OpenAI, or Agent depending on the agent's model; set `ARTIFACT_MANAGER_AGENT` to choose the name. All commands take `--port` (`comment --port 8877 reply ...`).
+This repository's own [`AGENTS.md`](AGENTS.md) (and `CLAUDE.md`, which imports it) is for agents working on Artifact Manager itself.
 
 The app keeps its own data: documents, comments, and versions from the original docs viewer are not imported, and the two use separate ports.
 

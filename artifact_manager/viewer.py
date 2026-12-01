@@ -101,7 +101,16 @@ class Pages:
 def decorate(page, entry):
     """Add the overlay page list and the comment panel where the template has neither."""
     text = page.decode('utf-8')
-    if '/confluence.js' not in text:
+    if '/confluence.js' in text:
+        # The page brings its own panel. Its comment id is still the server's, so a page copied from
+        # another one (with that page's data-doc) keeps its own comments.
+        body = _BODY.search(text)
+        if body:
+            tag, found = re.subn(r'(\sdata-doc=")[^"]*"', rf'\g<1>{entry["doc"]}"', body.group(0))
+            if not found:
+                tag = tag[:-1] + f' data-doc="{entry["doc"]}">'
+            text = text[:body.start()] + tag + text[body.end():]
+    else:
         attrs = f' data-doc="{entry["doc"]}" data-group="{html.escape(entry["group"])}" data-comments-only'
         if entry['comments'] == 'items':
             attrs += ' data-item-comments'

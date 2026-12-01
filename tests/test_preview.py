@@ -86,6 +86,17 @@ class PreviewTests(unittest.TestCase):
         _, _, sample = self.request('/pages/pr-review/self.html')
         self.assertEqual(sample.count(b'/confluence.js'), 1)
         self.assertNotIn(b'@layer am-viewer', sample)
+        # A page copied from another template keeps its own comments: the server sets its data-doc.
+        copy = self.root / 'templates' / 'reviews'
+        copy.mkdir()
+        (copy / 'template.json').write_text(json.dumps({'name': 'Reviews', 'version': 1, 'comments': 'items',
+                                                        'pages': [{'id': 'pr-7', 'title': 'PR 7', 'file': 'pr-7.html'}]}))
+        (copy / 'pr-7.html').write_bytes((Path(__file__).resolve().parents[1] / 'artifact_manager/templates/pr-review/self.html').read_bytes())
+        _, _, copied = self.request('/pages/reviews/pr-7.html')
+        self.assertIn(b' data-doc="reviews--pr-7" ', copied)
+        self.assertNotIn(b'pr-review--self', copied)
+        self.call('/api/comments', 'POST', {'doc': 'reviews--pr-7', 'body': 'Make the change.', 'item': 'c1'})
+        self.assertEqual(self.call('/api/comments?doc=pr-review--self'), [])
         _, _, confluence = self.request('/confluence-docs/sample.html')
         self.assertNotIn(b'template-nav.js', confluence)
         # An invalid option is reported, not served.

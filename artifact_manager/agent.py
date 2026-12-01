@@ -4,7 +4,9 @@ These talk to a running Artifact Manager over the same local API as the original
 scripts (watch_comments.py and comment.py), with the same output, so an agent's instructions carry over.
 
     artifact-manager watch --group "<group>" --session <id> [--take-over]   # one line per new comment
+    artifact-manager watch --group "<group>" --session <id> --once            # print what is waiting, then exit
     artifact-manager watch --list                                           # groups, pages, unanswered, owner
+    artifact-manager guide                                                  # how agents should use all this
     artifact-manager comment reply <comment_id> "<text>" [--to-latest]
     artifact-manager comment addressed|resolve|working <comment_id>
     artifact-manager comment list [doc]
@@ -108,7 +110,7 @@ def events(comments, docs):
     return out, pending
 
 
-def watch(client, group, session, take_over):
+def watch(client, group, session, take_over, once=False):
     def claim(force):
         return client.call("POST", "/api/leases", {"group": group, "session": session, "take_over": force,
                                                   "agent_author": agent_author()})
@@ -152,6 +154,8 @@ def watch(client, group, session, take_over):
                     if key not in seen:
                         print(line.replace("\n", " "), flush=True)
             seen = set(current) | (seen or set())
+            if once:
+                release()
         except SystemExit:
             raise
         except Exception as error:
@@ -206,6 +210,8 @@ def add_parsers(subparsers):
     w.add_argument("--session", help="a stable id for this agent session, the same on every re-arm")
     w.add_argument("--take-over", action="store_true", help="take the group from the session holding it")
     w.add_argument("--list", action="store_true", help="list groups, their pages, unanswered comments and owner")
+    w.add_argument("--once", action="store_true",
+                   help="print what is waiting and exit (for agents that cannot stream a background process)")
     w.add_argument("--port", **port)
     w.set_defaults(run=run_watch)
 
@@ -229,6 +235,10 @@ def add_parsers(subparsers):
     commands.add_parser("items", help="show review item statuses").add_argument("doc")
     c.set_defaults(run=run_comment)
 
+    g = subparsers.add_parser("guide", help="print the guide for coding agents",
+                              description="Print the guide that tells a coding agent how to watch and answer comments.")
+    g.set_defaults(run=run_guide)
+
 
 def run_watch(args, parser):
     client = Client(args.port)
@@ -236,8 +246,18 @@ def run_watch(args, parser):
         return list_groups(client)
     if not args.group or not args.session:
         parser.error("watch needs --group and --session (or --list)")
-    watch(client, args.group, args.session, args.take_over)
+    watch(client, args.group, args.session, args.take_over, args.once)
 
 
 def run_comment(args, parser):
     comment(Client(args.port), args.command, args)
+
+
+def run_guide(args, parser):
+    from pathlib import Path
+
+    package = Path(__file__).parent
+    print((package / "guide.md").read_text(encoding="utf-8").rstrip())
+    print("\n## Paths on this machine\n")
+    print("- Bundled templates (copy pages from here): %s" % (package / "templates"))
+    print("- Your templates (add your own here): %s" % (Path.home() / ".artifact-manager" / "templates"))

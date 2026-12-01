@@ -3,6 +3,7 @@
     artifact-manager [serve] [--port 8877] [--workspace PATH]   run the local server (the default)
     artifact-manager watch ...                                  for agents: stream new comments
     artifact-manager comment ...                                for agents: reply and update comments
+    artifact-manager guide                                      how coding agents should use it
 """
 import argparse
 from pathlib import Path
@@ -10,7 +11,7 @@ import sys
 
 from . import agent
 
-COMMANDS = ("serve", "watch", "comment")
+COMMANDS = ("serve", "watch", "comment", "guide")
 
 
 def serve(args, parser):
@@ -31,7 +32,7 @@ def serve(args, parser):
 def build_parser():
     parser = argparse.ArgumentParser(prog="artifact-manager", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    subparsers = parser.add_subparsers(dest="cmd", metavar="{serve,watch,comment}")
+    subparsers = parser.add_subparsers(dest="cmd", metavar="{serve,watch,comment,guide}")
     s = subparsers.add_parser("serve", help="run the local server (the default)")
     s.add_argument("--port", type=int, default=8877, help="loopback HTTP port (default: 8877)")
     s.add_argument("--workspace", type=Path, default=Path.home() / ".artifact-manager",

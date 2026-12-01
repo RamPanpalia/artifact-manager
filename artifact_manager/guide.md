@@ -1,0 +1,71 @@
+# Artifact Manager: guide for coding agents
+
+The user reviews your work as pages in a local browser (Artifact Manager) and leaves comments on them. You read the comments and answer them with the `artifact-manager` command. This guide works the same for any agent (Claude Code, Codex, pi, and others).
+
+## 1. Make sure the server is running
+
+```sh
+artifact-manager watch --list
+```
+
+If this prints `comments server unreachable` or a connection error, the server is not running. Ask the user to start it (`artifact-manager`, which serves <http://127.0.0.1:8877/>) or start it yourself as a background process. Every command takes `--port` if it uses another port.
+
+## 2. Watch a group for comments
+
+Pages belong to a group (`data-group` on the page's `<body>`, or the template's name). `watch --list` shows each group, its pages, the unanswered comments, and which session is watching it. Watch the group of the pages you are working on, or the group the user names:
+
+```sh
+artifact-manager watch --group "<group>" --session <id>
+```
+
+- `<id>` is a stable id for your session: use the same one every time you restart the watch.
+- It prints one line per event: `NEW COMMENT [...] id=... by ... on ...: text` or `NEW REPLY [...] comment=...`. Lines starting `UNHANDLED` were already waiting when the watch started, so nothing is lost between watches.
+- Run it in the background so it doesn't block you, in whatever way your agent streams a background process's output (in Claude Code, the Monitor tool). It never calls a model while idle.
+- If your agent can't stream background output, run it with `--once` whenever the user asks you to check: it prints what is waiting and exits.
+- Only one session answers a group. `GROUP HELD ... by session X` means another session has it: tell the user, and pass `--take-over` only if they want you to take it. `LOST ...` means another session took over: stop replying on that group.
+- If a watch has been quiet for hours, say so and offer to stop rather than restarting it forever.
+
+## 3. Handle each comment
+
+- **A question gets an answer, not an edit.** Answer briefly in the thread. If the answer suggests a change, propose it in the same reply and wait.
+- **A clear request is applied directly** ("remove that", "rename this to X", "yes" to a change you proposed): make the change, reply briefly with what you did, and mark the comment addressed.
+- **Anything ambiguous or tentative gets a question first** ("I guess…", "can we…?", or two possible readings). Ask in the thread and wait for the answer.
+- **Check facts before stating them.** If a reply depends on code, read it first. If something is your inference rather than a source, say so.
+- **Keep replies short:** 2 to 4 sentences, no tables or recaps.
+- **Flag a convention break** before complying: say what it breaks, then do what the user decides.
+- After answering, also tell the user in your chat, in 2 to 4 lines, what was asked and what you did.
+- If you pick up a group in a new session, read the page (and any code it describes) before replying.
+
+```sh
+artifact-manager comment reply <comment-id> "text" [--to-latest]   # --to-latest nests under the user's latest reply
+artifact-manager comment addressed <comment-id>
+artifact-manager comment working <comment-id>                      # shows you as working on it during a long task
+artifact-manager comment resolve <comment-id>                      # only when the user asks
+artifact-manager comment list [<doc>]
+```
+
+Replies are posted under your model's maker (Claude, OpenAI) or as Agent. Set `ARTIFACT_MANAGER_AGENT` to choose the name.
+
+## 4. PR review pages
+
+Each item on a PR review page (`c1`, `c2`, …) has its own thread; comments on an item say `on 'item cN'`.
+
+- **The user's own PR** (`"own": true`): an item is an Issue and a Fix. A comment on it such as "Make the change." is a change request. Read the item and its thread, follow the repository's own rules (branch, no commit without asking), make the change, reply with what changed and where, mark the comment addressed, and set the item to `changed`. The user resolves it. If the requested fix is wrong or incomplete, say so in the reply instead of editing the item.
+- **Someone else's PR** (`"own": false`): an item is a review comment for the PR's author; the user copies it to GitHub. Do not change their code.
+- Item text is never edited after it is written; amendments go into the item's thread.
+
+```sh
+artifact-manager comment status <doc> <open|requested|changed|resolved|ignored> <item-id>...
+artifact-manager comment items <doc>
+```
+
+## 5. Create a page
+
+Pages live in template folders under the workspace, `~/.artifact-manager/templates/` by default (`artifact-manager guide` prints the paths on this machine). To make a page:
+
+1. Pick a template and copy one of its pages from the bundled templates into a template folder of your own in the workspace, for example `~/.artifact-manager/templates/reviews/`.
+2. List the page in that folder's `template.json` (`{"name": "...", "version": 1, "pages": [{"id": "...", "title": "...", "file": "....html"}]}`), with the same `sidebar` and `comments` settings as the template you copied.
+3. Set its group with `data-group` on `<body>`, and write the content. Pages are written as plain HTML; the app adds the page list and the comments panel.
+4. Give the user the link: `http://127.0.0.1:8877/pages/<template>/<page>.html`. Its comment id (`<doc>` above) is `<template>--<page>`.
+
+The format of each template's content (sections, item lines, version panes) is described in a comment at the top of its page files.
