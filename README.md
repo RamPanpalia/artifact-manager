@@ -1,5 +1,7 @@
 # Artifact Manager
 
+> **TL;DR:** Your coding agent creates artifacts as local pages; you comment on them in the browser, and the agent (Claude Code, Codex, pi, and others) reads your comments and replies right on the page.
+
 Review agent-generated work in a local browser: open a page made from a template, comment on it, and let your coding agent read and answer the comments.
 
 ![A Confluence-style doc in Artifact Manager: a highlighted sentence with a reviewer's comment, Claude's reply marked addressed, and a second comment Claude is replying to](docs/images/confluence-doc.png)
