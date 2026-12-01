@@ -1,0 +1,190 @@
+"""Adapt the original viewer's comment and item protocol to the shared store."""
+from datetime import datetime, timezone
+import re
+import threading
+import time
+
+
+# The original viewer names a page by its data-doc id; `docs` maps it to the store key, template/page.
+_ROUTE = re.compile(r"/api/comments(?:/([0-9a-f]{32})(/replies)?)?")
+_ITEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,39}")
+_ITEM_STATES = ("open", "requested", "changed", "resolved", "ignored")
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _message(row):
+    return {"id": row["id"], "body": row["body"], "author": row["author"],
+            "agent": row["agent"], "created_at": row["created"]}
+
+
+def _thread(doc, row):
+    thread = dict(_message(row), doc=doc, quote=row["quote"], item=row["item"],
+                  start=row["start"], resolved=row["resolved"], addressed=row["addressed"],
+                  working_at=row["working_at"], replies=[])
+    if row["working_author"]:
+        thread["working_author"] = row["working_author"]
+    return thread
+
+
+def _threads(comments, docs, doc):
+    roots, owners = {}, {}
+    # The store lists in insertion order: a parent always precedes its replies.
+    for row in comments.list(docs[doc]):
+        key, parent = row["id"], row["parent"]
+        if parent is None:
+            roots[key] = _thread(doc, row)
+            owners[key] = key
+        else:
+            root = owners[key] = owners[parent]
+            roots[root]["replies"].append(dict(_message(row), parent_id=None if parent == root else parent))
+    return roots, owners
+
+
+def _doc(docs, value):
+    if value not in docs:
+        raise LookupError("page not found")
+    return value
+
+
+def _find(comments, docs, root):
+    for doc in docs:
+        roots, owners = _threads(comments, docs, doc)
+        if root in roots:
+            return doc, roots, owners
+    raise LookupError("root comment not found")
+
+
+def _comments(handler, method, root, query, comments, docs):
+    from .server import text_field
+
+    data = handler._payload() if method in ("POST", "PATCH") else {}
+    if method == "GET":
+        if "doc" not in query:
+            return 200, [t for doc in docs for t in _threads(comments, docs, doc)[0].values()]
+        return 200, list(_threads(comments, docs, _doc(docs, query["doc"][0]))[0].values())
+
+    if root:
+        doc, roots, owners = _find(comments, docs, root)
+        thread = roots[root]
+        if method == "DELETE":
+            comments.delete(docs[doc], root)
+            return 200, {"ok": True}
+        if method == "PATCH":
+            # Same fields as the original server; agents use addressed, working and item.
+            if type(data.get("resolved")) is bool:
+                comments.resolve(docs[doc], root, data["resolved"])
+            fields = {}
+            if type(data.get("addressed")) is bool:
+                fields["addressed"] = data["addressed"]
+            if "item" in data:
+                fields["item"] = text_field(data, "item", 80)
+            if type(data.get("working")) is bool:
+                fields["working_at"] = _now() if data["working"] else None
+                fields["working_author"] = text_field(data, "working_author", 80) if data["working"] else None
+            if fields:
+                comments.update_thread(docs[doc], root, **fields)
+            return 200, _threads(comments, docs, doc)[0][root]
+    else:
+        if "doc" not in data:
+            raise ValueError("doc is required")
+        doc, owners = _doc(docs, data["doc"]), {}
+
+    body = text_field(data, "body", 5000)
+    if not body:
+        raise ValueError("comment text is required")
+    parent = text_field(data, "parent_id", 32)
+    if parent and (not root or parent == root or owners.get(parent) != root):
+        raise ValueError("parent_id must be a reply on this comment")
+    quote, item = text_field(data, "quote", 2000), text_field(data, "item", 80)
+    if sum(bool(target) for target in (root, quote, item)) > 1:
+        raise ValueError("choose one comment target")
+    author = text_field(data, "author", 80) or "Reviewer"
+    agent = data.get("agent") is True or author == "Claude"
+    row = comments.add(docs[doc], dict(body=body, author=author, agent=agent,
+                                       parent=parent or root, quote=quote, item=item, start=data.get("start")))
+    # Like the original server: a human message starts the "is replying" indicator; an agent's ends it.
+    thread_id = root or row["id"]
+    comments.update_thread(docs[doc], thread_id, working_at=None if agent else _now(), working_author=None)
+    return 201, _threads(comments, docs, doc)[0][thread_id]
+
+
+class Leases:
+    """Which agent session answers each group's comments: group -> {"session", "renewed", "agent_author"}.
+
+    In memory only, one per server, as in the original server; watchers renew every few seconds and a
+    lease lapses after TTL seconds, so after a restart the next renewal claims it again.
+    """
+    TTL = 60
+
+    def __init__(self):
+        self._leases, self._lock = {}, threading.Lock()
+
+    def _live(self):
+        cutoff = time.time() - self.TTL
+        for group in [g for g, lease in self._leases.items() if lease["renewed"] < cutoff]:
+            del self._leases[group]
+        return {g: {"session": l["session"], "age": int(time.time() - l["renewed"]), "agent_author": l["agent_author"]}
+                for g, l in self._leases.items()}
+
+    def serve(self, handler, method, query):
+        from .server import text_field
+
+        with self._lock:
+            if method == "GET":
+                return 200, self._live()
+            if method == "DELETE":
+                group, session = query.get("group", [""])[0], query.get("session", [""])[0]
+                if self._leases.get(group, {}).get("session") == session:
+                    del self._leases[group]
+                return 200, {"ok": True}
+            data = handler._payload()
+            group, session = text_field(data, "group", 200), text_field(data, "session", 100)
+            if not group or not session:
+                raise ValueError("group and session are required")
+            held = self._live().get(group)
+            if held and held["session"] != session and data.get("take_over") is not True:
+                return 409, {"group": group, "held_by": held["session"], "age": held["age"]}
+            self._leases[group] = {"session": session, "renewed": time.time(),
+                                   "agent_author": text_field(data, "agent_author", 80)}
+            return 200, {"group": group, "session": session,
+                         "previous": held["session"] if held and held["session"] != session else None}
+
+
+def _items(handler, method, query, comments, docs):
+    if method == "GET":
+        if "doc" not in query:
+            raise ValueError("doc is required")
+        return 200, comments.item_states(docs[_doc(docs, query["doc"][0])])
+    data = handler._payload()
+    ids, status = data.get("ids"), data.get("status")
+    if (not isinstance(ids, list) or not ids or len(ids) > 100 or status not in _ITEM_STATES
+            or any(not isinstance(key, str) or not _ITEM_ID.fullmatch(key) for key in ids)):
+        raise ValueError("doc, ids and status (%s) are required" % "|".join(_ITEM_STATES))
+    return 200, comments.set_item_states(docs[_doc(docs, data.get("doc"))], ids, status)
+
+
+def handle(handler, method, path, query, comments, pages, leases):
+    if path == "/api/items" and method in ("GET", "PATCH"):
+        serve = lambda: _items(handler, method, query, comments, pages.doc_keys())
+    elif path == "/api/leases" and method in ("GET", "POST", "DELETE"):
+        serve = lambda: leases.serve(handler, method, query)
+    else:
+        match = _ROUTE.fullmatch(path)
+        if not match:
+            return False
+        root, replies = match.groups()
+        methods = ("POST",) if replies else ("PATCH", "DELETE") if root else ("GET", "POST")
+        if method not in methods:
+            return False
+        serve = lambda: _comments(handler, method, root, query, comments, pages.doc_keys())
+    try:
+        status, result = serve()
+    except ValueError as error:
+        status, result = 400, {"error": str(error)}
+    except LookupError as error:
+        status, result = 404, {"error": str(error)}
+    handler._json(status, result)
+    return True

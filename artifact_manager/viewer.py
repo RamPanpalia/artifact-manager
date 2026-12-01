@@ -1,0 +1,184 @@
+"""Serve every template page in the original viewer.
+
+Each catalog page gets a URL and a data-doc id (the key the original viewer's comment API uses).
+Pages are served as their files are, plus the defaults their template does not provide itself:
+- no own page sidebar ("sidebar": "overlay"): the overlay page list (/template-nav.js);
+- no comment panel in the page: the original viewer's comments-only panel, which comments on
+  selected text, or on the page's items when the template sets "comments": "items".
+"""
+import html
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).parent
+ASSETS = ROOT / 'web' / 'original'
+WEB = ROOT / 'web'
+# The bundled samples keep the URLs and ids of the original viewer's own pages.
+SAMPLES = {
+    'confluence-doc/sample': ('/confluence-docs/sample.html', 'sample', 'doc'),
+}
+STATIC = {'/confluence.css', '/comments-only.css', '/confluence.js', '/diff.js', '/sidebar.js', '/resize.js',
+          '/history.html', '/openai-blossom-white.svg'}
+MEDIA = {'css': 'text/css; charset=utf-8', 'html': 'text/html; charset=utf-8', 'js': 'text/javascript; charset=utf-8',
+         'svg': 'image/svg+xml'}
+# The original viewer sends no CSP; this allows what its pages use (inline code, Google Fonts, data: icons).
+POLICY = ("default-src 'self'; script-src 'self' 'unsafe-inline'; "
+          "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; "
+          "img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+_GROUP = re.compile(rb'<body[^>]*\sdata-group="([^"]*)"')
+_BODY = re.compile(r'<body\b[^>]*>', re.I)
+_CLOSE_BODY = re.compile(r'</body\s*>', re.I)
+_CLOSE_HEAD = re.compile(r'</head\s*>', re.I)
+
+# The comments-only additions, as the original review template has them.
+_PANEL_HEAD = '''<style>
+/* Comments panel added by Artifact Manager. The viewer styles load in a layer, so every rule of the
+   page itself wins and the page looks as it does on its own; am-reset also undoes the viewer's base
+   styles (body font, colours, headings) on the page. Then only what the panel needs to work. */
+@layer am-viewer, am-reset;
+@import url("/comments-only.css") layer(am-viewer);
+@layer am-reset{body,#content,#content *:not(mark.ic-mark),#content ::placeholder,#content ::marker{all:revert}}
+body[data-comments-only].panel-open{padding-right:var(--panel-w,360px)}
+:is(#c-panel,#ic-pop) :is(p,a){margin:revert-layer;max-width:revert-layer;color:revert-layer}
+:is(#c-panel,#ic-pop,#ic-fab,#panel-btn,#cf-banner,.mark-toggle){font-family:"Atlassian Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
+#ic-fab,#ic-pop{z-index:10001}
+</style>
+'''
+_PANEL_TOP = '''<div class="cf-banner" id="cf-banner">Comments are unavailable: start Artifact Manager with <code>python -m artifact_manager</code>, then reload this page.</div>
+<button class="btn btn-subtle cf-panel-toggle" id="panel-btn" type="button">Comments <span class="cf-count" id="panel-count">0</span></button>
+<div id="content">
+'''
+_PANEL_BOTTOM = '''</div>
+<aside class="c-panel" id="c-panel">
+  <div class="c-head">
+    <h5>Comments</h5>
+    <div class="c-tabs"><button id="tab-open" type="button">Open</button><button id="tab-done" type="button">Resolved</button></div>
+  </div>
+  <div id="c-list"></div>
+  <div class="c-compose">
+    <textarea id="c-page-text" placeholder="Add a page comment"></textarea>
+    <div class="row"><input type="text" id="c-author" placeholder="Your name"><button class="btn btn-primary" id="c-page-send" type="button">Comment</button></div>
+  </div>
+</aside>
+
+<button class="ic-fab" id="ic-fab" type="button">Comment</button>
+<div class="ic-pop" id="ic-pop">
+  <div class="q" id="ic-quote"></div>
+  <textarea id="ic-text" placeholder="Add a comment (Cmd+Enter to save)"></textarea>
+  <input type="text" id="ic-author" placeholder="Your name" style="margin-top:8px">
+  <div class="row"><button class="btn btn-subtle" id="ic-cancel" type="button">Cancel</button><button class="btn btn-primary" id="ic-save" type="button">Save</button></div>
+</div>
+
+<script src="/confluence.js"></script>
+'''
+
+
+class Pages:
+    """The catalog's pages as the original viewer sees them."""
+
+    def __init__(self, catalog):
+        self.catalog = catalog
+
+    def entries(self):
+        result = []
+        for template in self.catalog.listing()['templates']:
+            for page in template['pages']:
+                key = f"{template['id']}/{page['id']}"
+                path = self.catalog.document(template['id'], page['id'])
+                url, doc, kind = SAMPLES.get(key, (f'/pages/{key}.html', f"{template['id']}--{page['id']}", 'page'))
+                group = _GROUP.search(path.read_bytes()[:65536])
+                result.append({'key': key, 'template': template['id'], 'url': url, 'doc': doc, 'kind': kind,
+                               'title': page['title'], 'path': path,
+                               'group': html.unescape(group.group(1).decode()) if group else template['name'],
+                               'sidebar': template['sidebar'], 'comments': template['comments']})
+        return result
+
+    def doc_keys(self):
+        """data-doc id -> comment store key."""
+        return {entry['doc']: entry['key'] for entry in self.entries()}
+
+
+def decorate(page, entry):
+    """Add the overlay page list and the comment panel where the template has neither."""
+    text = page.decode('utf-8')
+    if '/confluence.js' not in text:
+        attrs = f' data-doc="{entry["doc"]}" data-group="{html.escape(entry["group"])}" data-comments-only'
+        if entry['comments'] == 'items':
+            attrs += ' data-item-comments'
+        body = _BODY.search(text)
+        if not body:
+            # A fragment, or a page that leaves <body> implicit as HTML allows: everything after the
+            # head is the body.
+            head = _CLOSE_HEAD.search(text)
+            split = head.end() if head else 0
+            text = text[:split] + '<body>' + text[split:] + '</body>'
+            if not head:
+                text = '<head><meta charset="utf-8"></head>' + text
+            body = _BODY.search(text)
+        close = _CLOSE_BODY.search(text, body.end())
+        if close:
+            tag = body.group(0)
+            for name in ('data-doc', 'data-group'):
+                tag = re.sub(rf'\s{name}="[^"]*"', '', tag)
+            text = (text[:body.start()] + tag[:-1] + attrs + '>\n' + _PANEL_TOP + text[body.end():close.start()]
+                    + _PANEL_BOTTOM + text[close.start():])
+            head = _CLOSE_HEAD.search(text)
+            if head:
+                text = text[:head.start()] + _PANEL_HEAD + text[head.start():]
+    if entry['sidebar'] == 'overlay':
+        script = ('<script src="/template-nav.js" data-template="%s" data-page="%s" defer></script>\n'
+                  % (entry['template'], entry['key'].split('/', 1)[1]))
+        close = None
+        for close in _CLOSE_BODY.finditer(text):
+            pass
+        text = text[:close.start()] + script + text[close.start():] if close else text + script
+    return text.encode('utf-8')
+
+
+def serve(handler, path, query, pages):
+    if path in STATIC:
+        handler._send(200, (ASSETS / path[1:]).read_bytes(), MEDIA[path.rsplit('.', 1)[1]],
+                      POLICY if path.endswith('.html') else None)
+        return True
+    if path == '/template-nav.js':
+        handler._send(200, (WEB / 'template-nav.js').read_bytes(), 'text/javascript; charset=utf-8')
+        return True
+    if path == '/' and 'page' not in query:
+        # Template picker; uses the original viewer's inline styles and script.
+        handler._send(200, (WEB / 'home.html').read_bytes(), 'text/html; charset=utf-8', POLICY)
+        return True
+    if not (path in ('/', '/api/pages', '/api/versions') or path.startswith(('/content/', '/versions/'))
+            or path.endswith('.html')):
+        return False
+    entries = pages.entries()
+    requested = path[len('/content/'):] if path.startswith('/content/') else query.get('page', [''])[0] if path == '/' else ''
+    by_key = {entry['key']: entry for entry in entries}
+    by_url = {entry['url']: entry for entry in entries}
+    if requested in by_key:
+        handler.send_response(302)
+        handler.send_header('Location', by_key[requested]['url'] + ('?changes' if 'changes' in query else ''))
+        handler.send_header('Content-Length', '0')
+        handler.end_headers()
+    elif path in by_url:
+        entry = by_url[path]
+        handler._send(200, decorate(entry['path'].read_bytes(), entry), 'text/html; charset=utf-8', POLICY)
+    elif path in ('/versions/sample/v1.html', '/versions/sample/v2.html'):
+        entry = by_key['confluence-doc/sample']
+        page = entry['path'].read_bytes()
+        if path.endswith('/v1.html'):
+            page = page.replace(b'formatting and review controls', b'formatting')
+        handler._send(200, decorate(page, entry), 'text/html; charset=utf-8', POLICY)
+    elif path == '/api/pages':
+        handler._json(200, [{'file': e['url'][1:], 'title': e['title'], 'group': e['group'], 'doc': e['doc'],
+                             'kind': e['kind']} for e in entries])
+    elif path == '/api/versions' and query.get('doc') == ['sample']:
+        handler._json(200, {'doc': 'sample', 'group': 'Samples', 'title': 'Sample page', 'kind': 'doc',
+                            'file': 'confluence-docs/sample.html', 'versions': [
+            {'v': 1, 'date': '2026-01-01T12:00:00Z', 'note': 'Initial sample'},
+            {'v': 2, 'date': '2026-01-02T12:00:00Z', 'note': 'Update the introduction'}]})
+    elif path == '/api/versions' and query.get('doc', [''])[0] in {entry['doc'] for entry in entries}:
+        # Like the original server for a page without saved versions.
+        handler._json(200, {'doc': query['doc'][0], 'file': None, 'versions': []})
+    else:
+        return False
+    return True

@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review: notification preferences</title>
+<link rel="stylesheet" href="/comments-only.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --accent:#0d6a6e; --accent-soft:#e3f0f0;
+  --ground:#f6f7f9; --surface:#ffffff; --surface-2:#eef1f5;
+  --ink:#171a20; --muted:#586170; --faint:#828b99;
+  --line:#dde2e9; --line-strong:#bcc4d0;
+  --code-bg:#f2f4f7;
+  --crit:#9a2f2f; --crit-soft:#f7e6e6;
+  --warn:#8a5712; --warn-soft:#f6ecdc;
+  --done:#1c6b4f; --done-soft:#e1f2ea;
+  --serif:"Source Serif 4",Georgia,Palatino,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:"IBM Plex Mono",SFMono-Regular,Consolas,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --accent:#5fb8bb; --accent-soft:#163435;
+    --ground:#111418; --surface:#181c22; --surface-2:#20252d;
+    --ink:#e6e9ee; --muted:#a3abb8; --faint:#7a8392;
+    --line:#2a3039; --line-strong:#3c4450;
+    --code-bg:#20252d;
+    --crit:#e58a8a; --crit-soft:#3a2224;
+    --warn:#e0ad68; --warn-soft:#352b1c;
+    --done:#6fc79e; --done-soft:#1a3328;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --accent:#5fb8bb; --accent-soft:#163435;
+  --ground:#111418; --surface:#181c22; --surface-2:#20252d;
+  --ink:#e6e9ee; --muted:#a3abb8; --faint:#7a8392;
+  --line:#2a3039; --line-strong:#3c4450;
+  --code-bg:#20252d;
+  --crit:#e58a8a; --crit-soft:#3a2224;
+  --warn:#e0ad68; --warn-soft:#352b1c;
+  --done:#6fc79e; --done-soft:#1a3328;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14.5px/1.62 var(--sans);padding-inline:16px}
+code{font:12.5px var(--mono);background:var(--code-bg);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:250px minmax(0,1fr);gap:56px;padding-block:36px 120px}
+nav{position:sticky;top:calc(env(safe-area-inset-top,0px) + 24px);align-self:start;display:flex;flex-direction:column;gap:22px}
+.navlabel{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.09em;color:var(--faint)}
+.overall{display:flex;flex-direction:column;gap:8px}
+.big{font:600 30px/1 var(--serif);font-variant-numeric:tabular-nums}
+.big small{font:14px var(--sans);color:var(--muted);margin-left:4px}
+.bar{height:6px;background:var(--surface-2);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+.progress{font-size:12.5px;color:var(--muted)}
+nav ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+nav a{display:flex;justify-content:space-between;gap:10px;padding:5px 8px;border-radius:4px;color:var(--ink);text-decoration:none}
+nav a:hover{background:var(--surface-2);color:var(--accent)}
+nav a span:last-child{font:12px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+nav a.complete span:last-child{color:var(--done)}
+.navrow{display:flex;align-items:center;gap:2px}
+.navrow a{flex:1;min-width:0}
+.fold{flex:none;width:20px;height:26px;border:0;border-radius:4px;background:none;color:var(--faint);cursor:pointer;padding:0}
+.fold::before{content:"";display:block;width:6px;height:6px;margin:auto;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.fold[aria-expanded="true"]::before{transform:rotate(45deg)}
+.fold:hover{color:var(--accent);background:var(--surface-2)}
+nav ul.files{display:flex;margin:2px 0 6px 22px;gap:0}
+nav ul.files[hidden]{display:none}
+nav .files a{align-items:center;padding:3px 8px;color:var(--muted)}
+nav .files a span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px var(--mono)}
+nav .files .pill{flex:none;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent-soft);color:var(--accent);font:600 11px/18px var(--sans);text-align:center}
+nav .files .pill.zero{background:var(--surface-2);color:var(--faint)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.seg button{font:12px var(--sans);background:var(--surface);color:var(--muted);border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:5px 0;cursor:pointer}
+.seg button:nth-child(3n){border-right:0}
+.seg button:nth-child(n+4){border-bottom:0}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.filter-foot{font-size:12px;color:var(--muted);min-height:1.2em;margin-top:6px}
+main{min-width:0}
+header{display:flex;flex-direction:column;gap:10px;margin-bottom:40px}
+h1{font:600 32px/1.15 var(--serif);letter-spacing:-.015em;margin:0;text-wrap:balance}
+.meta{display:flex;flex-wrap:wrap;gap:6px 20px;color:var(--muted);font-size:13px}
+.meta a{color:var(--accent)}
+section{margin-bottom:48px;scroll-margin-top:24px}
+section[hidden]{display:none}
+h2{font:600 21px/1.25 var(--serif);letter-spacing:-.01em;margin:0 0 14px;display:flex;align-items:baseline;gap:12px}
+h2 .count{font:12px var(--mono);color:var(--muted);font-weight:400}
+ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.filegrp{margin-bottom:20px}
+.filegrp[hidden]{display:none}
+.fileh{display:flex;align-items:baseline;gap:10px;margin:0 0 8px;font:500 12.5px var(--mono);color:var(--accent);overflow-wrap:anywhere}
+.fileh .count{font:11.5px var(--mono);color:var(--muted)}
+.meta.docs{margin-top:4px;gap:6px 16px}
+.meta.docs span{font:500 11px/20px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
+li.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--line-strong);border-radius:4px;padding:12px 14px 22px;position:relative;scroll-margin:80px}
+li.item[data-sev="crit"]{border-left-color:var(--crit)}
+li.item[data-sev="warn"]{border-left-color:var(--warn)}
+li.item.filtered{display:none}
+li.item:hover{border-top-color:var(--line-strong);border-right-color:var(--line-strong);border-bottom-color:var(--line-strong)}
+li.item[data-status="resolved"]{opacity:.6}
+li.item[data-status="ignored"]{opacity:.7;background:var(--surface-2);border-style:dashed}
+li.item[data-status="ignored"] .text{color:var(--muted)}
+.body{display:flex;flex-direction:column;gap:8px;min-width:0}
+.loc{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.num{font:500 12px var(--mono);color:var(--faint)}
+.path{font:500 12.5px var(--mono);color:var(--accent);overflow-wrap:anywhere}
+.tag{font:500 10.5px var(--mono);text-transform:uppercase;letter-spacing:.05em;border-radius:3px;padding:1px 6px}
+.tag:empty{display:none}
+li.item[data-status="requested"] .tag{background:var(--warn-soft);color:var(--warn)}
+li.item[data-status="changed"] .tag{background:var(--accent-soft);color:var(--accent)}
+li.item[data-status="resolved"] .tag{background:var(--done-soft);color:var(--done)}
+li.item[data-status="ignored"] .tag{background:var(--surface);color:var(--muted);border:1px solid var(--line)}
+.hiding-note{display:none;font-size:11px;color:var(--muted)}
+li.item.lingering .hiding-note{display:inline}
+.part{display:grid;grid-template-columns:var(--lbl-w,42px) minmax(0,1fr);gap:10px}
+body.others-pr{--lbl-w:76px}
+.lbl{font:500 10.5px/2 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
+.text{display:flex;flex-direction:column;gap:6px;min-width:0}
+.text p{margin:0}
+.text ul{margin:0;padding-left:18px}
+.text pre{margin:0;background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:8px 10px;overflow-x:auto}
+.text pre code{background:none;padding:0;font-size:12px}
+.text a{color:var(--accent)}
+.actions{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.act,.copy{font:12px var(--sans);color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:4px;padding:3px 9px;cursor:pointer;white-space:nowrap}
+.act:hover,.copy:hover{color:var(--accent);border-color:var(--accent)}
+.act .cnt{display:inline-block;min-width:16px;height:16px;margin-left:6px;padding:0 4px;border-radius:8px;background:var(--accent);color:var(--surface);font:600 10.5px/16px var(--sans);text-align:center}
+.act .cnt:empty{display:none}
+.copy-path{display:inline-flex;align-items:center;justify-content:center;padding:3px;line-height:0}
+.cid{position:absolute;right:10px;bottom:5px;font:400 10px var(--mono);color:var(--faint);opacity:.8;pointer-events:none}
+.flash{animation:flash 1.4s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 3px transparent}}
+button:focus-visible,nav a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:940px){
+  .wrap{grid-template-columns:minmax(0,1fr);gap:28px;padding-block:24px 140px}
+  nav{position:static}
+}
+@media (max-width:520px){
+  li.item{grid-template-columns:minmax(0,1fr)}
+  .actions{grid-column:1;flex-direction:row;flex-wrap:wrap;justify-self:start}
+  .part{grid-template-columns:minmax(0,1fr);gap:2px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-doc="pr-review--teammate" data-group="Samples" data-comments-only data-item-comments data-author="Reviewer">
+<div class="cf-banner" id="cf-banner">Comments are unavailable: start the local server with <code>python3 server.py</code> in the docs-viewer folder, then open <code>http://localhost:8765</code>.</div>
+<button class="btn btn-subtle cf-panel-toggle" id="panel-btn" type="button">Comments <span class="cf-count" id="panel-count">0</span></button>
+<!--
+  PR review template. One page per PR, for your own PRs and for other people's.
+    1. Copy this file into the template's folder, add it to template.json, and set data-doc and data-group on <body>
+       (pages served by Artifact Manager get data-doc from their template and page id).
+    2. Set the <title> and the CONFIG block: title, storeKey, own, prs, groups, docs.
+       - own: true for your own PR (items are Issue + Fix, which you or the agent fix);
+              false for someone else's PR (items are review comments to post on GitHub). Default true.
+       - storeKey only keeps per-viewer view settings (filter, folded file lists); item status lives on the server.
+       - docs show as one line under the PR links (local docs as /confluence-docs/<page>.html).
+    3. One line per item in the ITEMS block:
+         own PR:      id[@YYYY-MM-DD HH:MM]|group[:sev]|path:line|issue|fix
+         others' PR:  id[@YYYY-MM-DD HH:MM]|group[:sev]|path:line|comment[|suggestion]
+       - id: c1, c2, ... permanent, never reused or renumbered. sev: crit | warn | low.
+       - Text is GitHub markdown; \n is a line break, ``` fences work. No "|" inside a field.
+       - Item text is never edited after it is written; amendments go into the item's thread as replies.
+  Each card has Copy (the item as text; a review comment ready to paste on GitHub), Resolve, Ignore and Comment.
+  To ask for a change, comment on the item. Status (open, requested, changed, resolved, ignored) is set from
+  the card or with comment.py status <doc> <status> <ids...>.
+-->
+<script type="application/json" id="config">
+{
+  "title": "Notification preferences",
+  "storeKey": "am-pr-review-teammate",
+  "own": false,
+  "prs": [
+    {
+      "repo": "example/reading-tools",
+      "number": 57,
+      "branch": "feature/notification-preferences",
+      "head": "d4e5f60"
+    }
+  ],
+  "groups": [
+    {
+      "key": "warn",
+      "title": "Correctness"
+    },
+    {
+      "key": "tests",
+      "title": "Tests"
+    }
+  ]
+}
+</script>
+
+<div class="wrap">
+  <nav aria-label="Sections">
+    <div class="overall">
+      <div class="navlabel">Done</div>
+      <div class="big"><span id="doneCount">0</span><small>of <span id="totalCount">0</span></small></div>
+      <div class="bar"><i id="overallBar"></i></div>
+      <div class="progress" id="progressLine"></div>
+    </div>
+    <div>
+      <div class="navlabel" style="margin-bottom:6px">Sections</div>
+      <ul id="navList"></ul>
+    </div>
+    <div>
+      <div class="navlabel" style="margin-bottom:6px">Filter</div>
+      <div class="seg" id="fStatus" role="group" aria-label="Status">
+        <button type="button" data-v="all">All</button><button type="button" data-v="open">Open</button><button type="button" data-v="progress">In progress</button><button type="button" data-v="resolved">Resolved</button><button type="button" data-v="ignored">Ignored</button>
+      </div>
+      <div class="filter-foot" id="fCount"></div>
+    </div>
+  </nav>
+  <main>
+    <header>
+      <h1 id="pageTitle"></h1>
+      <div id="prMeta"></div>
+      <div class="cf-meta" id="cf-meta"></div>
+    </header>
+    <div id="content"><div id="sections"></div></div>
+  </main>
+</div>
+
+<script type="text/plain" id="items">
+c1|warn|preferences.py:42|Can we keep the previous setting when the request omits this field? Otherwise, saving another preference could turn notifications on unexpectedly.|Only update `enabled` when the request includes it:\n\n```python\nif "enabled" in data:\n    prefs.enabled = data["enabled"]\n```
+c2|tests:low|test_preferences.py:30|Please add a test showing that saving the same preferences does not enqueue another notification.
+</script>
+
+<script>
+(function(){
+  var CONFIG = JSON.parse(document.getElementById("config").textContent);
+  var GROUPS = CONFIG.groups;
+  var STORE = CONFIG.storeKey;
+  var DOC = document.body.getAttribute("data-doc");
+  var LINGER_MS = 3000;
+  var OWN = CONFIG.own !== false;           // your own PR: Issue + Fix; someone else's: review comments
+  if (!OWN) document.body.classList.add("others-pr");
+  var STATUS = {
+    open: {label: "", bucket: "open"},
+    requested: {label: "Changes requested", bucket: "progress"},
+    changed: {label: "Changes made", bucket: "progress"},
+    resolved: {label: "Resolved", bucket: "resolved"},
+    ignored: {label: "Ignored", bucket: "ignored"}
+  };
+  var states = {}, statesSnap = "";   // id -> {status, updated_at}, from the server
+  var threads = {};                    // id -> open comment threads on the item
+  var lingerUntil = {};                // id -> time an item stays visible under a filter it no longer matches
+
+  function local(key, value){
+    try {
+      if (value === undefined) return JSON.parse(localStorage.getItem(STORE + ":" + key) || "null");
+      localStorage.setItem(STORE + ":" + key, JSON.stringify(value));
+    } catch (e) { return null; }
+  }
+  function api(method, path, body){
+    return fetch(path, {method: method, headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined})
+      .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  function author(){ try { return (localStorage.getItem("cf-author") || "You").trim() || "You"; } catch (e) { return "You"; } }
+
+  var ICON_COPY = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M11 3.5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+  var ICON_DONE = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  function inline(s){
+    var codes = [];
+    s = esc(s).replace(/`([^`]+)`/g, function(_, c){ codes.push(c); return "\u0000" + (codes.length - 1) + "\u0000"; });
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+         .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
+         .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    return s.replace(/\u0000(\d+)\u0000/g, function(_, i){ return "<code>" + codes[+i] + "</code>"; });
+  }
+  function block(s){
+    return s.split(/\n{2,}/).filter(function(p){ return p.trim(); }).map(function(p){
+      var lines = p.split("\n");
+      if (lines.every(function(l){ return /^\s*[-*] /.test(l); })) {
+        return "<ul>" + lines.map(function(l){ return "<li>" + inline(l.replace(/^\s*[-*] /, "")) + "</li>"; }).join("") + "</ul>";
+      }
+      return "<p>" + lines.map(inline).join("<br>") + "</p>";
+    }).join("");
+  }
+  function raw(s){ return s.replace(/\\n/g, "\n"); }
+  // What Copy puts on the clipboard: a review comment as GitHub markdown, or the finding as Issue and Fix.
+  function copyText(it){
+    if (OWN) return "Issue: " + raw(it.issue) + "\n\nFix: " + raw(it.fix);
+    return raw(it.issue) + (it.fix ? "\n\n**Suggestion:** " + raw(it.fix) : "");
+  }
+  function fmt(s){
+    return s.replace(/\\n/g, "\n").split("```").map(function(part, i){
+      if (i % 2) return "<pre><code>" + esc(part.replace(/^[\w-]*\n/, "").replace(/\n$/, "")) + "</code></pre>";
+      return block(part);
+    }).join("");
+  }
+
+  document.getElementById("pageTitle").textContent = CONFIG.title;
+  document.getElementById("prMeta").innerHTML = CONFIG.prs.map(function(pr){
+    var url = "https://github.com/" + pr.repo + "/pull/" + pr.number;
+    return '<div class="meta"><a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(pr.repo + "#" + pr.number) + '</a>' +
+      '<span>Branch <code>' + esc(pr.branch) + '</code> at <code>' + esc(pr.head) + '</code></span></div>';
+  }).join("") + ((CONFIG.docs || []).length ? '<div class="meta docs"><span>Docs</span>' + CONFIG.docs.map(function(d){
+    var external = /^https?:/.test(d.url);
+    return '<a href="' + esc(d.url) + '"' + (external ? ' target="_blank" rel="noopener"' : '') + '>' + esc(d.title) + '</a>';
+  }).join("") + '</div>' : "");
+
+  var items = document.getElementById("items").textContent.split("\n").filter(function(l){
+    return l.trim() && l.trim().charAt(0) !== "#";
+  }).map(function(line, i){
+    var p = line.trim().split("|"), g = p[1].split(":"), idParts = p[0].split("@");
+    return {id: idParts[0], added: idParts[1] || "", n: i + 1, group: g[0], sev: g[1] || "low", loc: p[2],
+            file: p[2].replace(/:\d+(?:-\d+)?$/, ""), issue: p[3] || "", fix: p.slice(4).join("|")};
+  });
+  // file-wise order: by section, then by file in order of first appearance, then as written; numbers follow it
+  var ordered = [];
+  GROUPS.forEach(function(g){
+    var mine = items.filter(function(it){ return it.group === g.key; }), files = [];
+    mine.forEach(function(it){ if (files.indexOf(it.file) < 0) files.push(it.file); });
+    files.forEach(function(f){ mine.forEach(function(it){ if (it.file === f) ordered.push(it); }); });
+  });
+  items = ordered;
+  items.forEach(function(it, i){ it.n = i + 1; });
+  var byId = {};
+  items.forEach(function(it){ byId[it.id] = it; });
+  function statusOf(it){ return (states[it.id] && states[it.id].status) || "open"; }
+  function bucket(it){ return STATUS[statusOf(it)] ? STATUS[statusOf(it)].bucket : "open"; }
+  function isDone(it){ var b = bucket(it); return b === "resolved" || b === "ignored"; }
+
+  var sectionsEl = document.getElementById("sections"), navEl = document.getElementById("navList");
+  var folds = local("folds") || {};
+  GROUPS.forEach(function(g){
+    var list = items.filter(function(it){ return it.group === g.key; });
+    g.list = list;
+    var sec = document.createElement("section");
+    sec.id = g.key;
+    g.sec = sec;
+    sec.innerHTML = '<h2>' + esc(g.title) + ' <span class="count"></span></h2>';
+    // one block per file, with its changes under it
+    var fileLists = {};
+    g.fileGroups = [];
+    list.forEach(function(it){
+      if (!fileLists[it.file]) {
+        var box = document.createElement("div");
+        box.className = "filegrp";
+        box.innerHTML = '<h3 class="fileh"><span>' + esc(it.file) + '</span><span class="count"></span></h3><ol></ol>';
+        sec.appendChild(box);
+        fileLists[it.file] = box.querySelector("ol");
+        g.fileGroups.push({el: box, list: list.filter(function(x){ return x.file === it.file; })});
+      }
+      var li = document.createElement("li");
+      li.className = "item";
+      li.id = "item-" + it.id;
+      li.dataset.sev = it.sev;
+      li.innerHTML =
+        '<div class="body"><div class="loc"><span class="num">#' + it.n + '</span><span class="path">' + esc(it.loc) + '</span>' +
+        '<button type="button" class="copy copy-path" aria-label="Copy path" title="Copy path">' + ICON_COPY + '</button>' +
+        '<span class="tag"></span><span class="hiding-note"></span></div>' +
+        // own PR: issue and fix; others' PR: the comment and an optional suggestion
+        '<div class="part"><span class="lbl">' + (OWN ? "Issue" : "Comment") + '</span><div class="text">' + fmt(it.issue) + '</div></div>' +
+        (OWN || it.fix ? '<div class="part"><span class="lbl">' + (OWN ? "Fix" : "Suggestion") + '</span><div class="text">' + fmt(it.fix) + '</div></div>' : '') +
+        '</div>' +
+        '<div class="actions"><button type="button" class="copy" data-copy="item">Copy</button>' +
+        '<button type="button" class="act" data-act="resolved">Resolve</button>' +
+        '<button type="button" class="act" data-act="ignored">Ignore</button>' +
+        '<button type="button" class="act" data-act="comment">Comment<span class="cnt"></span></button></div>' +
+        '<span class="cid">' + esc(it.id) + (it.added ? " · " + esc(it.added) : "") + '</span>';
+      it.li = li;
+      li.querySelectorAll("[data-act]").forEach(function(btn){
+        btn.addEventListener("click", function(){
+          var act = btn.dataset.act;
+          if (act === "comment") { if (window.cfComment) window.cfComment(it.id); return; }
+          setStatus([it.id], statusOf(it) === act ? "open" : act);
+        });
+      });
+      var copyBtn = li.querySelector('[data-copy="item"]');
+      copyBtn.addEventListener("click", function(){
+        function show(t){ copyBtn.textContent = t; }
+        function ok(){ show("Copied"); setTimeout(function(){ show("Copy"); }, 1400); }
+        function fallback(){
+          var r = document.createRange(); r.selectNodeContents(li.querySelector(".body"));
+          var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+          show("Selected, press Cmd+C");
+          setTimeout(function(){ show("Copy"); }, 2400);
+        }
+        try { navigator.clipboard.writeText(copyText(it)).then(ok, fallback); } catch (e) { fallback(); }
+      });
+      var pathBtn = li.querySelector(".copy-path");
+      pathBtn.addEventListener("click", function(){
+        function ok(){ pathBtn.innerHTML = ICON_DONE; setTimeout(function(){ pathBtn.innerHTML = ICON_COPY; }, 1400); }
+        try { navigator.clipboard.writeText(it.file).then(ok, function(){}); } catch (e) {}
+      });
+      fileLists[it.file].appendChild(li);
+    });
+    sectionsEl.appendChild(sec);
+
+    // Under each section, a foldable list of its files, each with a pill counting its items.
+    var files = [];
+    list.forEach(function(it){ if (files.indexOf(it.file) < 0) files.push(it.file); });
+    var navLi = document.createElement("li");
+    navLi.innerHTML = '<div class="navrow"><button type="button" class="fold" aria-label="Show files in ' + esc(g.title) + '"></button>' +
+      '<a href="#' + g.key + '" data-nav="' + g.key + '"><span>' + esc(g.title) + '</span><span></span></a></div>' +
+      '<ul class="files">' + files.map(function(f){
+        return '<li><a href="#" data-file="' + esc(f) + '" title="' + esc(f) + '"><span>' + esc(f.split("/").pop()) + '</span><span class="pill"></span></a></li>';
+      }).join("") + '</ul>';
+    var foldBtn = navLi.querySelector(".fold"), fileList = navLi.querySelector(".files");
+    function setFold(open){ fileList.hidden = !open; foldBtn.setAttribute("aria-expanded", open ? "true" : "false"); }
+    setFold(!!folds[g.key]);
+    function toggleFold(){ folds[g.key] = fileList.hidden; setFold(folds[g.key]); local("folds", folds); }
+    foldBtn.addEventListener("click", toggleFold);
+    // clicking the section name also opens or closes its file list, as well as going to the section
+    navLi.querySelector("[data-nav]").addEventListener("click", toggleFold);
+    fileList.querySelectorAll("a").forEach(function(a){
+      a.addEventListener("click", function(ev){
+        ev.preventDefault();
+        var hit = list.filter(function(it){ return it.file === a.dataset.file; });
+        var target = hit.filter(visible)[0] || hit[0];
+        if (target) focusItem(target.id);
+      });
+    });
+    g.navLi = navLi;
+    navEl.appendChild(navLi);
+  });
+
+  function focusItem(id){
+    var it = byId[id];
+    if (!it) return;
+    if (!visible(it)) { filter = "all"; local("filter", filter); syncFilterUI(); renderAll(); }
+    it.li.scrollIntoView({block: "center", behavior: "smooth"});
+    it.li.classList.remove("flash"); void it.li.offsetWidth; it.li.classList.add("flash");
+  }
+  // used by the comments panel: item threads show "c5 · path:line" and jump back to the card
+  window.cfItems = {
+    label: function(id){ return byId[id] ? id + " · " + byId[id].loc : id; },
+    focus: focusItem
+  };
+
+  // Status filter: All / Open / In progress / Resolved / Ignored. Saved per viewer. Changes are only made
+  // on your own PRs, so others' PRs have no "In progress".
+  if (!OWN) { var progressBtn = document.querySelector('#fStatus [data-v="progress"]'); progressBtn.parentNode.removeChild(progressBtn); }
+  var filter = local("filter") || "all";
+  if (filter === "selected" || (!OWN && filter === "progress")) filter = "all";
+  var statusBtns = document.querySelectorAll("#fStatus button");
+  function matches(it){ return filter === "all" || bucket(it) === filter; }
+  function visible(it){ return matches(it) || (lingerUntil[it.id] || 0) > Date.now(); }
+  function syncFilterUI(){ statusBtns.forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.v === filter ? "true" : "false"); }); }
+  statusBtns.forEach(function(b){ b.addEventListener("click", function(){ filter = b.dataset.v; local("filter", filter); syncFilterUI(); renderAll(); }); });
+  syncFilterUI();
+
+  function renderAll(){
+    var now = Date.now();
+    items.forEach(function(it){
+      var s = statusOf(it), li = it.li;
+      li.dataset.status = s;
+      li.querySelector(".tag").textContent = STATUS[s] ? STATUS[s].label : s;
+      li.querySelector('[data-act="resolved"]').textContent = s === "resolved" ? "Reopen" : "Resolve";
+      li.querySelector('[data-act="ignored"]').textContent = s === "ignored" ? "Restore" : "Ignore";
+      li.querySelector(".cnt").textContent = threads[it.id] ? String(threads[it.id]) : "";
+      var linger = !matches(it) && (lingerUntil[it.id] || 0) > now;
+      li.classList.toggle("lingering", linger);
+      li.querySelector(".hiding-note").textContent = linger ? "Hiding in " + Math.ceil((lingerUntil[it.id] - now) / 1000) + "s" : "";
+      li.classList.toggle("filtered", !visible(it));
+    });
+    var done = items.filter(isDone).length;
+    var progress = items.filter(function(it){ return bucket(it) === "progress"; }).length;
+    document.getElementById("doneCount").textContent = done;
+    document.getElementById("totalCount").textContent = items.length;
+    document.getElementById("overallBar").style.width = (items.length ? done / items.length * 100 : 0) + "%";
+    document.getElementById("progressLine").textContent = "✅ " + done + " done · " + (OWN ? "🟡 " + progress + " in progress · " : "") + "⬜ " + (items.length - done - progress) + " open";
+    GROUPS.forEach(function(g){
+      var d = g.list.filter(isDone).length, label = d + "/" + g.list.length;
+      g.sec.querySelector("h2 .count").textContent = label;
+      g.sec.hidden = !g.list.some(visible);
+      g.fileGroups.forEach(function(fg){
+        fg.el.hidden = !fg.list.some(visible);
+        fg.el.querySelector(".count").textContent = fg.list.filter(isDone).length + "/" + fg.list.length;
+      });
+      var a = g.navLi.querySelector("[data-nav]");
+      a.lastChild.textContent = label;
+      a.classList.toggle("complete", d === g.list.length);
+      g.navLi.querySelectorAll("[data-file]").forEach(function(f){
+        // all the items in the file; greyed out once every one of them is done
+        var inFile = g.list.filter(function(it){ return it.file === f.dataset.file; });
+        var pill = f.querySelector(".pill");
+        pill.textContent = inFile.length;
+        pill.classList.toggle("zero", inFile.every(isDone));
+      });
+    });
+    document.getElementById("fCount").textContent = filter === "all" ? "" : "Showing " + items.filter(visible).length + " of " + items.length;
+  }
+
+  function loadStates(){
+    return api("GET", "/api/items?doc=" + encodeURIComponent(DOC)).then(function(res){
+      var snap = JSON.stringify(res);
+      if (snap === statesSnap) return;
+      statesSnap = snap;
+      states = res;
+      renderAll();
+    }).catch(function(){});
+  }
+  function setStatus(ids, status){
+    var until = Date.now() + LINGER_MS;
+    ids.forEach(function(id){ states[id] = {status: status}; lingerUntil[id] = until; });
+    renderAll();
+    var tick = setInterval(function(){ renderAll(); if (Date.now() > until) clearInterval(tick); }, 1000);
+    return api("PATCH", "/api/items", {doc: DOC, ids: ids, status: status}).then(loadStates).catch(function(){
+      statesSnap = "";
+      loadStates();
+    });
+  }
+  // open threads per item, from the comments panel
+  document.addEventListener("cf-comments", function(e){
+    threads = {};
+    e.detail.forEach(function(c){ if (c.item && !c.resolved) threads[c.item] = (threads[c.item] || 0) + 1; });
+    renderAll();
+  });
+
+  renderAll();
+  loadStates();
+  setInterval(loadStates, 2000);
+})();
+</script>
+
+<aside class="c-panel" id="c-panel">
+  <div class="c-head">
+    <h5>Comments</h5>
+    <div class="c-tabs"><button id="tab-open" type="button">Open</button><button id="tab-done" type="button">Resolved</button></div>
+  </div>
+  <div id="c-list"></div>
+  <div class="c-compose">
+    <textarea id="c-page-text" placeholder="Add a page comment"></textarea>
+    <div class="row"><input type="text" id="c-author" placeholder="Your name"><button class="btn btn-primary" id="c-page-send" type="button">Comment</button></div>
+  </div>
+</aside>
+
+<button class="ic-fab" id="ic-fab" type="button">Comment</button>
+<div class="ic-pop" id="ic-pop">
+  <div class="q" id="ic-quote"></div>
+  <textarea id="ic-text" placeholder="Add a comment (Cmd+Enter to save)"></textarea>
+  <input type="text" id="ic-author" placeholder="Your name" style="margin-top:8px">
+  <div class="row"><button class="btn btn-subtle" id="ic-cancel" type="button">Cancel</button><button class="btn btn-primary" id="ic-save" type="button">Save</button></div>
+</div>
+
+<script src="/confluence.js"></script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sample page</title>
+<link rel="stylesheet" href="/confluence.css">
+</head>
+<body data-doc="sample" data-group="Samples" data-author="Reviewer">
+
+<div class="cf-banner" id="cf-banner">Comments are unavailable: start the local server with <code>python3 server.py</code> in this folder, then open <code>http://localhost:8765</code>.</div>
+
+<header class="cf-top">
+  <a class="cf-brand" href="/"><i></i>Docs</a>
+  <span class="cf-doc">Sample page</span>
+  <span class="sp"></span>
+  <button class="btn btn-subtle" id="theme-btn" type="button">Theme</button>
+  <button class="btn btn-subtle" id="panel-btn" type="button">Comments <span class="cf-count" id="panel-count">0</span></button>
+</header>
+
+<div class="cf-layout">
+  <aside class="cf-side" id="cf-side"></aside>
+
+  <main class="cf-main">
+    <div class="cf-page">
+      <div class="cf-crumb">Docs / Samples</div>
+      <h1 class="cf-title">Sample page</h1>
+      <div class="cf-meta" id="cf-meta"></div>
+
+      <div id="content">
+        <div class="panel"><div><p>This sample shows the formatting and review controls available on a page.</p></div></div>
+
+        <h2>Heading</h2>
+        <p>Body text. Select any text on the page and click <strong>Comment</strong> to leave an inline comment, or use the box at the bottom of the comments panel for a page comment.</p>
+        <ul>
+          <li>Bulleted list item</li>
+          <li>Inline <code>code</code> and a <a href="#">link</a></li>
+        </ul>
+
+        <h3>Sub-heading</h3>
+        <div class="tbl"><table>
+          <thead><tr><th>Column</th><th>Column</th></tr></thead>
+          <tbody>
+            <tr><td><span class="lz lz-green">Done</span></td><td>Status lozenges: <span class="lz">grey</span> <span class="lz lz-yellow">yellow</span> <span class="lz lz-blue">blue</span> <span class="lz lz-red">red</span> <span class="lz lz-purple">purple</span></td></tr>
+            <tr><td>Row</td><td>Cell</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Panels</h3>
+        <div class="panel panel-note"><div><p>Note panel, for open questions.</p></div></div>
+        <div class="panel panel-warn"><div><p>Warning panel.</p></div></div>
+        <div class="panel panel-ok"><div><p>Success panel.</p></div></div>
+        <div class="panel panel-err"><div><p>Error panel.</p></div></div>
+
+        <h3>Code and quotes</h3>
+        <pre><code>example()</code></pre>
+        <blockquote><p>Quoted text.</p></blockquote>
+        <div class="ep"><span class="lz lz-green">GET</span><code>api/v1/example</code><span class="note">endpoint row</span></div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="c-panel" id="c-panel">
+    <div class="c-head">
+      <h5>Comments</h5>
+      <div class="c-tabs"><button id="tab-open" type="button">Open</button><button id="tab-done" type="button">Resolved</button></div>
+    </div>
+    <div id="c-list"></div>
+    <div class="c-compose">
+      <textarea id="c-page-text" placeholder="Add a page comment"></textarea>
+      <div class="row"><input type="text" id="c-author" placeholder="Your name"><button class="btn btn-primary" id="c-page-send" type="button">Comment</button></div>
+    </div>
+  </aside>
+</div>
+
+<button class="ic-fab" id="ic-fab" type="button">Comment</button>
+<div class="ic-pop" id="ic-pop">
+  <div class="q" id="ic-quote"></div>
+  <textarea id="ic-text" placeholder="Add a comment (Cmd+Enter to save)"></textarea>
+  <input type="text" id="ic-author" placeholder="Your name" style="margin-top:8px">
+  <div class="row"><button class="btn btn-subtle" id="ic-cancel" type="button">Cancel</button><button class="btn btn-primary" id="ic-save" type="button">Save</button></div>
+</div>
+
+<script src="/confluence.js"></script>
+</body>
+</html>

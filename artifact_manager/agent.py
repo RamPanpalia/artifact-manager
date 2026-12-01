@@ -1,0 +1,243 @@
+"""Agent-side commands: watch a group's comments and answer them.
+
+These talk to a running Artifact Manager over the same local API as the original docs viewer's
+scripts (watch_comments.py and comment.py), with the same output, so an agent's instructions carry over.
+
+    artifact-manager watch --group "<group>" --session <id> [--take-over]   # one line per new comment
+    artifact-manager watch --list                                           # groups, pages, unanswered, owner
+    artifact-manager comment reply <comment_id> "<text>" [--to-latest]
+    artifact-manager comment addressed|resolve|working <comment_id>
+    artifact-manager comment list [doc]
+    artifact-manager comment status <doc> <open|requested|changed|resolved|ignored> <item_id>...
+    artifact-manager comment items <doc>
+
+All take --port (default: the PORT environment variable, else 8877).
+"""
+import json
+import os
+import signal
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+DEFAULT_PORT = int(os.environ.get("PORT", "8877"))
+RENEW_EVERY = 10  # seconds between lease renewals; the server drops a lease after 60
+
+
+class Client:
+    def __init__(self, port):
+        self.base = "http://127.0.0.1:%d" % port
+
+    def call(self, method, path, body=None):
+        """(status, JSON) for a request; HTTP errors are returned, not raised."""
+        data = json.dumps(body).encode() if body is not None else None
+        request = urllib.request.Request(self.base + path, data=data, method=method,
+                                         headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status, json.load(response)
+        except urllib.error.HTTPError as error:
+            return error.code, json.load(error)
+
+    def ok(self, method, path, body=None):
+        status, result = self.call(method, path, body)
+        if status >= 400:
+            sys.exit("error %d: %s" % (status, result.get("error", result)))
+        return result
+
+
+def agent_author():
+    """The name agent replies are posted under: the model's maker, from the agent's environment."""
+    if os.environ.get("ARTIFACT_MANAGER_AGENT"):
+        return os.environ["ARTIFACT_MANAGER_AGENT"]
+    provider = os.environ.get("PI_PROVIDER", "").lower()
+    model = os.environ.get("PI_MODEL", "").lower().rsplit("/", 1)[-1]
+    if provider.startswith("openai") or model.startswith("gpt-"):
+        return "OpenAI"
+    if provider.startswith("anthropic") or model.startswith("claude-") or not (provider or model):
+        return "Claude"
+    return "Agent"
+
+
+def is_agent(message):
+    return message.get("agent") is True or message.get("author") == "Claude"
+
+
+def unanswered(comment):
+    return (not is_agent(comment) and not comment["resolved"] and not comment.get("addressed")
+            and not any(is_agent(reply) for reply in comment["replies"]))
+
+
+# ---------- watch ----------
+
+def list_groups(client):
+    pages = client.ok("GET", "/api/pages")
+    comments = client.ok("GET", "/api/comments")
+    leases = client.ok("GET", "/api/leases")
+    groups = {}
+    for page in pages:
+        groups.setdefault(page["group"] or "(no group)", []).append(page["doc"])
+    for group, docs in sorted(groups.items()):
+        lease = leases.get(group)
+        owner = "watched by %s (%ss ago)" % (lease["session"], lease["age"]) if lease else "not watched"
+        open_count = sum(1 for c in comments if c["doc"] in docs and unanswered(c))
+        print("%s — %d page(s), %d unanswered, %s\n    %s" % (group, len(docs), open_count, owner, ", ".join(docs)))
+
+
+def events(comments, docs):
+    """Event lines keyed by message id, and the ids still waiting for an agent."""
+    out, pending = {}, set()
+    for c in comments:
+        if c["doc"] not in docs:
+            continue
+        if not is_agent(c):
+            target = "item " + c["item"] if c.get("item") else (c["quote"] or "(page)")[:80]
+            out[c["id"]] = "NEW COMMENT [%s] id=%s by %s on %r: %s" % (c["doc"], c["id"], c["author"], target, c["body"])
+            if not c.get("addressed") and not any(is_agent(r) for r in c["replies"]):
+                pending.add(c["id"])
+        for r in c["replies"]:
+            if not is_agent(r):
+                out[r["id"]] = "NEW REPLY [%s] comment=%s by %s: %s" % (c["doc"], c["id"], r["author"], r["body"])
+        if any(is_agent(x) for x in c["replies"]):
+            for r in reversed(c["replies"]):
+                if is_agent(r):
+                    break
+                pending.add(r["id"])
+    return out, pending
+
+
+def watch(client, group, session, take_over):
+    def claim(force):
+        return client.call("POST", "/api/leases", {"group": group, "session": session, "take_over": force,
+                                                  "agent_author": agent_author()})
+
+    def release(*_):
+        try:
+            client.call("DELETE", "/api/leases?" + urllib.parse.urlencode({"group": group, "session": session}))
+        finally:
+            sys.exit(0)
+
+    status, result = claim(take_over)
+    if status == 409:
+        print("GROUP HELD %r is watched by session %s (active %ss ago); not watching. Re-run with --take-over to take it."
+              % (group, result["held_by"], result["age"]), flush=True)
+        sys.exit(2)
+    print("WATCHING %r as session %s%s" % (group, session,
+          " (taken over from %s)" % result["previous"] if result.get("previous") else ""), flush=True)
+    signal.signal(signal.SIGTERM, release)
+    signal.signal(signal.SIGINT, release)
+
+    seen, down, renewed = None, False, time.time()
+    while True:
+        try:
+            if time.time() - renewed >= RENEW_EVERY:
+                status, result = claim(False)
+                if status == 409:
+                    print("LOST %r to session %s; stopping. Don't reply on this group from this session."
+                          % (group, result["held_by"]), flush=True)
+                    sys.exit(3)
+                renewed = time.time()
+            docs = {p["doc"] for p in client.call("GET", "/api/pages")[1] if p["group"] == group}
+            current, pending = events(client.call("GET", "/api/comments")[1], docs)
+            if down:
+                print("server back up", flush=True)
+                down = False
+            if seen is None:
+                for key in pending:
+                    print("UNHANDLED " + current[key].replace("\n", " "), flush=True)
+            else:
+                for key, line in current.items():
+                    if key not in seen:
+                        print(line.replace("\n", " "), flush=True)
+            seen = set(current) | (seen or set())
+        except SystemExit:
+            raise
+        except Exception as error:
+            if not down:
+                print("comments server unreachable: %s" % error, flush=True)
+                down = True
+        time.sleep(2)
+
+
+# ---------- comment ----------
+
+def comment(client, command, args):
+    if command == "reply":
+        cid, text = args.id, args.text
+        body = {"author": agent_author(), "agent": True, "body": text}
+        if args.to_latest:
+            thread = [c for c in client.ok("GET", "/api/comments") if c["id"] == cid]
+            mine = [r["id"] for r in thread[0]["replies"] if not is_agent(r)] if thread else []
+            if mine:
+                body["parent_id"] = mine[-1]
+        print("replies:", len(client.ok("POST", "/api/comments/%s/replies" % cid, body)["replies"]))
+    elif command in ("addressed", "resolve", "working"):
+        key = {"addressed": "addressed", "resolve": "resolved", "working": "working"}[command]
+        payload = {key: True}
+        if key == "working":
+            payload["working_author"] = agent_author()
+        print(command, client.ok("PATCH", "/api/comments/%s" % args.id, payload).get(key if key != "working" else "working_at"))
+    elif command == "list":
+        query = "?doc=%s" % urllib.parse.quote(args.doc) if args.doc else ""
+        for c in client.ok("GET", "/api/comments" + query):
+            flag = "done" if c.get("resolved") else ("addressed" if c.get("addressed") else "open")
+            on = " on %s" % c["item"] if c.get("item") else ""
+            print("%s [%s]%s %s: %s (%d replies)" % (c["id"], flag, on, c["author"], c["body"][:70], len(c["replies"])))
+    elif command == "status":
+        page = client.ok("PATCH", "/api/items", {"doc": args.doc, "status": args.status, "ids": args.ids})
+        print(", ".join("%s=%s" % (i, page[i]["status"]) for i in args.ids))
+    elif command == "items":
+        states = client.ok("GET", "/api/items?doc=%s" % urllib.parse.quote(args.doc))
+        for item_id, state in sorted(states.items(), key=lambda kv: (len(kv[0]), kv[0])):
+            print("%s %s (%s)" % (item_id, state["status"], state["updated_at"]))
+
+
+def add_parsers(subparsers):
+    """Register the watch and comment subcommands on the CLI."""
+    port = dict(type=int, default=DEFAULT_PORT, help="Artifact Manager port (default: $PORT or 8877)")
+
+    w = subparsers.add_parser("watch", help="stream new comments and replies on a group of pages, one line each",
+                              description="Stream new comments and replies for one group of pages, one line per "
+                              "event. On start it also reports anything still unanswered. Only one session answers "
+                              "a group: the watcher holds a lease on it.")
+    w.add_argument("--group", help="the data-group of the pages to watch")
+    w.add_argument("--session", help="a stable id for this agent session, the same on every re-arm")
+    w.add_argument("--take-over", action="store_true", help="take the group from the session holding it")
+    w.add_argument("--list", action="store_true", help="list groups, their pages, unanswered comments and owner")
+    w.add_argument("--port", **port)
+    w.set_defaults(run=run_watch)
+
+    c = subparsers.add_parser("comment", help="reply to comments, mark them, and set item status",
+                              description="Reply to and update comments, as an agent.")
+    c.add_argument("--port", **port)
+    commands = c.add_subparsers(dest="command", required=True, metavar="command")
+    reply = commands.add_parser("reply", help="reply to a comment as the agent")
+    reply.add_argument("id")
+    reply.add_argument("text")
+    reply.add_argument("--to-latest", action="store_true", help="nest the reply under the user's last reply")
+    for name, text in (("addressed", "mark a comment addressed"), ("resolve", "resolve a comment"),
+                       ("working", "show the agent as working on a comment")):
+        commands.add_parser(name, help=text).add_argument("id")
+    listing = commands.add_parser("list", help="list comments, optionally for one page")
+    listing.add_argument("doc", nargs="?")
+    status = commands.add_parser("status", help="set the status of review items")
+    status.add_argument("doc")
+    status.add_argument("status", choices=("open", "requested", "changed", "resolved", "ignored"))
+    status.add_argument("ids", nargs="+")
+    commands.add_parser("items", help="show review item statuses").add_argument("doc")
+    c.set_defaults(run=run_comment)
+
+
+def run_watch(args, parser):
+    client = Client(args.port)
+    if args.list:
+        return list_groups(client)
+    if not args.group or not args.session:
+        parser.error("watch needs --group and --session (or --list)")
+    watch(client, args.group, args.session, args.take_over)
+
+
+def run_comment(args, parser):
+    comment(Client(args.port), args.command, args)

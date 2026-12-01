@@ -1,0 +1,17 @@
+{
+  "name": "PR review",
+  "version": 1,
+  "comments": "items",
+  "pages": [
+    {
+      "id": "self",
+      "title": "Self-review: digest delivery",
+      "file": "self.html"
+    },
+    {
+      "id": "teammate",
+      "title": "Review: notification preferences",
+      "file": "teammate.html"
+    }
+  ]
+}

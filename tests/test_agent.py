@@ -1,0 +1,95 @@
+"""The agent commands (artifact-manager watch / comment) against a running server, as separate processes."""
+import json
+import os
+from pathlib import Path
+import queue
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from artifact_manager.catalog import Catalog
+from artifact_manager.server import make_server
+from artifact_manager.storage import Comments
+
+
+class AgentCommandTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.server = make_server(0, Catalog(Path(tmp.name) / 'templates'), Comments(Path(tmp.name) / 'c.db'))
+        self.server.RequestHandlerClass.log_message = lambda *args: None
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.port = str(self.server.server_port)
+        self.env = {**os.environ, 'PYTHONPATH': str(ROOT), 'ARTIFACT_MANAGER_AGENT': 'Claude'}
+
+    def api(self, path, method='GET', data=None):
+        body = None if data is None else json.dumps(data).encode()
+        request = Request(f'http://127.0.0.1:{self.port}{path}', data=body, method=method,
+                          headers={'Content-Type': 'application/json'})
+        with urlopen(request, timeout=3) as response:
+            return json.load(response)
+
+    def cli(self, *args):
+        result = subprocess.run([sys.executable, '-m', 'artifact_manager', *args], capture_output=True, text=True,
+                                env=self.env, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def watcher(self, *args):
+        process = subprocess.Popen([sys.executable, '-u', '-m', 'artifact_manager', 'watch', '--group', 'Samples',
+                                    '--port', self.port, *args], stdout=subprocess.PIPE, text=True, env=self.env)
+        lines = queue.Queue()
+        threading.Thread(target=lambda: [lines.put(line.rstrip('\n')) for line in process.stdout], daemon=True).start()
+        self.addCleanup(lambda: (process.kill(), process.wait(), process.stdout.close()))
+        return process, lines
+
+    def test_watch_and_answer(self):
+        old = self.api('/api/comments', 'POST', {'doc': 'sample', 'body': 'Waiting from before', 'quote': 'Heading'})
+        self.assertIn('Samples — 4 page(s), 1 unanswered, not watched', self.cli('watch', '--list', '--port', self.port))
+
+        _, lines = self.watcher('--session', 'one')
+        self.assertEqual(lines.get(timeout=10), "WATCHING 'Samples' as session one")
+        self.assertEqual(lines.get(timeout=10),
+                         f"UNHANDLED NEW COMMENT [sample] id={old['id']} by Reviewer on 'Heading': Waiting from before")
+        new = self.api('/api/comments', 'POST', {'doc': 'pr-review--self', 'body': 'Make the change.', 'item': 'c1'})
+        self.assertEqual(lines.get(timeout=10),
+                         f"NEW COMMENT [pr-review--self] id={new['id']} by Reviewer on 'item c1': Make the change.")
+        # The page shows which agent is answering this group.
+        self.assertEqual(self.api('/api/leases')['Samples']['agent_author'], 'Claude')
+
+        # A second session cannot take the group without --take-over.
+        process, other = self.watcher('--session', 'two')
+        self.assertTrue(other.get(timeout=10).startswith("GROUP HELD 'Samples' is watched by session one"))
+        self.assertEqual(process.wait(timeout=10), 2)
+
+        self.assertEqual(self.cli('comment', '--port', self.port, 'reply', new['id'], 'Done: reused the key.').strip(),
+                         'replies: 1')
+        self.assertEqual(self.cli('comment', '--port', self.port, 'addressed', new['id']).strip(), 'addressed True')
+        self.assertEqual(self.cli('comment', '--port', self.port, 'status', 'pr-review--self', 'changed', 'c1').strip(),
+                         'c1=changed')
+        self.assertIn('c1 changed', self.cli('comment', '--port', self.port, 'items', 'pr-review--self'))
+        thread, = self.api('/api/comments?doc=pr-review--self')
+        reply, = thread['replies']
+        self.assertEqual((reply['author'], reply['agent'], thread['addressed'], thread['working_at']),
+                         ('Claude', True, True, None))
+        listed = self.cli('comment', '--port', self.port, 'list', 'pr-review--self')
+        self.assertIn(f"{new['id']} [addressed] on c1 Reviewer: Make the change. (1 replies)", listed)
+        self.cli('comment', '--port', self.port, 'resolve', old['id'])
+        self.assertIn('[done]', self.cli('comment', '--port', self.port, 'list', 'sample'))
+
+    def test_errors_are_reported(self):
+        result = subprocess.run([sys.executable, '-m', 'artifact_manager', 'comment', '--port', self.port, 'items',
+                                 'no-such-page'], capture_output=True, text=True, env=self.env, timeout=30)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('error 404', result.stderr)
+
+
+if __name__ == '__main__':
+    unittest.main()

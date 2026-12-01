@@ -1,0 +1,754 @@
+<!doctype html>
+<!--
+  Design doc template: a single self-contained HTML file. No server, build step or network needed.
+  Works over file:// and prints cleanly. Light and dark mode follow the system setting.
+
+  To start a new doc
+    1. Copy this file to <your-doc-name>.html and open it in a browser.
+    2. Replace the <title>, the eyebrow, the h1, the lede and every EDIT marker (search the file for "EDIT").
+    3. Keep the section order, or drop what does not apply:
+         01 Problem, 02 Goal, 03 Data model, 04 APIs, 05 Deliberately not building,
+         06 Work breakdown, 07 Open decisions, 08 Sources.
+       Each section is <section id="..." class="provider"> with an <h2><span class="idx">NN</span>Title</h2>.
+       Keep the sidebar list in sync with the section ids.
+
+  Building blocks (copy from the sections below)
+    .callout (+ .warn / .open)   a boxed note
+    .meta                        a row of key facts
+    .scroller > table            tables; td.f = field name, td.t = type, span.p1 = required, span.p2 = optional
+    .ep + .verb get|post|patch|del   an endpoint line
+    pre > code with .kw .str .cmt    code, kept to usage and structure
+    h4                           a small label above a block
+
+  Versions
+    The doc keeps its own history in the same file. Each version is a <div class="vpane" data-v="N">
+    wrapping the whole body of the doc, and the control at the bottom right switches between them.
+    To add a version: copy the whole vpane, set the new data-v, add data-v="N" hidden to the OLD pane,
+    and add a button to #vctl (newest first) with a title of "YYYY-MM-DD - what changed".
+    Never edit an old pane after it is superseded.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design: saved reading lists</title>
+<link rel="stylesheet" href="/comments-only.css">
+<style>
+/* Comments panel: keep the viewer styles (layer "viewer", from comments-only.css) out of the doc,
+   and the doc's p and a rules and its version control out of the comment UI. */
+@layer reset{#content *:not(mark.ic-mark){all:revert}}
+:is(#c-panel,#ic-pop) :is(p,a){margin:revert-layer;max-width:revert-layer;color:revert-layer}
+#ic-fab,#ic-pop{z-index:10001}
+</style>
+<style>
+:root {
+  --ground:#f6f7f9; --surface:#ffffff; --surface-2:#eef1f5; --code-bg:#f2f4f7;
+  --ink:#171a20; --muted:#586170; --faint:#828b99;
+  --line:#dee3ea; --line-strong:#bcc4d0;
+  --accent:#0d6a6e; --accent-soft:#dbeceb;
+  --get:#1c6b4f; --get-soft:#dcece4;
+  --post:#8a5712; --post-soft:#f4e9d8;
+  --patch:#2a5a8a; --patch-soft:#dce6f0;
+  --del:#9a2f2f; --del-soft:#f4dcdc;
+  --req:#9a2f2f;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground:#111318; --surface:#191c22; --surface-2:#212530; --code-bg:#15181e;
+    --ink:#e4e7ed; --muted:#98a1af; --faint:#6e7787;
+    --line:#2a2f39; --line-strong:#3f4756;
+    --accent:#4bacaa; --accent-soft:#16322f;
+    --get:#5fb58c; --get-soft:#172b23;
+    --post:#cf9a4c; --post-soft:#312619;
+    --patch:#7aa8d4; --patch-soft:#1a2532;
+    --del:#d97a75; --del-soft:#2e1c1c;
+    --req:#d97a75;
+  }
+}
+:root[data-theme="dark"] {
+  --ground:#111318; --surface:#191c22; --surface-2:#212530; --code-bg:#15181e;
+  --ink:#e4e7ed; --muted:#98a1af; --faint:#6e7787;
+  --line:#2a2f39; --line-strong:#3f4756;
+  --accent:#4bacaa; --accent-soft:#16322f;
+  --get:#5fb58c; --get-soft:#172b23;
+  --post:#cf9a4c; --post-soft:#312619;
+  --patch:#7aa8d4; --patch-soft:#1a2532;
+  --del:#d97a75; --del-soft:#2e1c1c;
+  --req:#d97a75;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:15.5px;line-height:1.62;-webkit-font-smoothing:antialiased}
+.shell{display:grid;grid-template-columns:250px minmax(0,1fr);gap:56px;max-width:1240px;margin:0 auto;padding:0 28px}
+
+nav{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;padding:44px 0 40px;font-size:13.5px}
+nav .navtitle{font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);margin-bottom:16px}
+nav ol{list-style:none;margin:0;padding:0}
+nav > ol > li{margin-bottom:6px}
+nav a{color:var(--muted);text-decoration:none;display:block;padding:3px 0}
+nav a:hover{color:var(--accent)}
+nav ol ol{padding-left:14px;border-left:1px solid var(--line);margin:2px 0 8px}
+nav ol ol a{font-size:12.5px;color:var(--faint)}
+
+main{padding:44px 0 120px;min-width:0}
+
+header.top{border-bottom:2px solid var(--ink);padding-bottom:32px;margin-bottom:44px}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);margin:0 0 16px}
+h1{font-family:var(--serif);font-size:clamp(2rem,4.4vw,2.9rem);line-height:1.1;font-weight:600;letter-spacing:-.015em;margin:0 0 16px;text-wrap:balance}
+.lede{font-size:1.07rem;color:var(--muted);max-width:64ch;margin:0 0 22px}
+
+h2{font-family:var(--serif);font-size:1.85rem;font-weight:600;letter-spacing:-.01em;margin:0 0 4px;padding-top:20px;border-top:1px solid var(--line-strong);text-wrap:balance}
+h2 .idx{font-family:var(--mono);font-size:.66rem;font-weight:400;letter-spacing:.09em;color:var(--accent);display:block;margin-bottom:10px}
+h3{font-family:var(--sans);font-size:1.06rem;font-weight:650;margin:38px 0 12px}
+h4{font-family:var(--mono);font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:var(--faint);font-weight:500;margin:24px 0 8px}
+section.provider{margin-bottom:72px}
+p{margin:0 0 14px;max-width:76ch}
+ul,ol.body{margin:0 0 14px 40px}
+li{margin-bottom:6px}
+
+code{font-family:var(--mono);font-size:.86em;background:var(--surface-2);padding:1px 5px;border-radius:3px;word-break:break-word}
+pre{background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:16px 18px;overflow-x:auto;margin:0 0 18px;font-size:13px;line-height:1.6}
+pre code{background:none;padding:0;font-size:inherit}
+.cmt{color:var(--faint)}
+.str{color:var(--accent)}
+.kw{color:var(--post)}
+
+.scroller{overflow-x:auto;margin-bottom:20px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:14px;background:var(--surface)}
+th{text-align:left;font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);font-weight:500;padding:9px 13px;border-bottom:1px solid var(--line-strong)}
+td{padding:10px 13px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+td.f{font-family:var(--mono);font-size:12.8px;white-space:nowrap}
+td.t{font-family:var(--mono);font-size:12.2px;color:var(--muted);white-space:nowrap}
+.p1{color:var(--req);font-family:var(--mono);font-size:11px;font-weight:600}
+.p2{color:var(--post);font-family:var(--mono);font-size:11px}
+.yes{color:var(--get);font-family:var(--mono);font-size:11px;font-weight:600}
+.no{color:var(--req);font-family:var(--mono);font-size:11px;font-weight:600}
+
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:var(--surface);margin-bottom:26px}
+.meta div{padding:13px 16px;border-right:1px solid var(--line)}
+.meta div:last-child{border-right:0}
+.meta dt{font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin:0 0 5px}
+.meta dd{margin:0;font-size:14px;font-weight:550}
+
+.callout{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:3px;padding:14px 18px;margin:0 0 20px;font-size:14.2px}
+.callout p:last-child{margin-bottom:0}
+.callout strong{font-weight:650}
+.callout.warn{border-left-color:var(--req)}
+.callout.open{border-left-color:var(--post)}
+
+.ep{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line-strong);border-radius:4px;padding:12px 16px;margin:0 0 16px;overflow-x:auto}
+.verb{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.08em;padding:3px 9px;border-radius:2px;border:1px solid}
+.verb.get{background:var(--get-soft);color:var(--get);border-color:var(--get)}
+.verb.post{background:var(--post-soft);color:var(--post);border-color:var(--post)}
+.verb.patch{background:var(--patch-soft);color:var(--patch);border-color:var(--patch)}
+.verb.del{background:var(--del-soft);color:var(--del);border-color:var(--del)}
+.ep .path{font-family:var(--mono);font-size:13.5px;white-space:nowrap}
+
+a{color:var(--accent)}
+
+@media (max-width:940px){
+  .shell{grid-template-columns:1fr;gap:0;padding:0 18px}
+  nav{position:static;height:auto;padding:28px 0 0;border-bottom:1px solid var(--line)}
+  nav ol{columns:2;column-gap:24px}
+  main{padding-top:28px}
+}
+
+/* Version control: one pane per version, switched from the control at the bottom right */
+.vpane{display:contents}
+.vpane[hidden]{display:none!important}
+#vctl{
+  position:fixed; right:16px; bottom:16px; z-index:9999;
+  display:flex; align-items:center; gap:6px;
+  padding:6px 8px; border-radius:8px;
+  background:var(--surface,#fff); border:1px solid var(--line-strong,#bcc4d0);
+  box-shadow:0 2px 10px rgba(0,0,0,.12);
+  font:500 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color:var(--muted,#586170);
+}
+#vctl .vctl-label{letter-spacing:.11em;text-transform:uppercase;opacity:.7;padding-right:2px}
+#vctl .vctl-btn{
+  font:inherit; cursor:pointer; padding:4px 9px; border-radius:5px;
+  border:1px solid var(--line,#dee3ea); background:transparent;
+  color:var(--muted,#586170);
+}
+#vctl .vctl-btn:hover{border-color:var(--accent,#0d6a6e);color:var(--accent,#0d6a6e)}
+#vctl .vctl-btn[aria-current="true"]{
+  background:var(--accent,#0d6a6e); border-color:var(--accent,#0d6a6e); color:#fff;
+}
+#vctl .vctl-date{opacity:.65;padding-left:2px}
+@media print{#vctl{display:none}}
+@media (max-width:640px){#vctl{right:8px;bottom:8px}}
+
+/* Wide tables: the horizontal scrollbar sits at the top and stays visible.
+   The double rotateX flips the container (bar to top) then flips the content back. */
+.scroller{
+  transform:rotateX(180deg);
+  scrollbar-width:thin;
+  scrollbar-color:var(--line-strong,#bcc4d0) var(--surface-2,#eef1f5);
+}
+.scroller > *{ transform:rotateX(180deg); }
+.scroller::-webkit-scrollbar{ height:10px; -webkit-appearance:none; }
+.scroller::-webkit-scrollbar-track{ background:var(--surface-2,#eef1f5); border-radius:5px; }
+.scroller::-webkit-scrollbar-thumb{ background:var(--line-strong,#bcc4d0); border-radius:5px; }
+.scroller::-webkit-scrollbar-thumb:hover{ background:var(--accent,#0d6a6e); }
+
+/* Reading progress bar */
+#vprog{position:fixed;top:0;left:0;right:0;height:3px;z-index:10000;background:var(--surface-2,#eef1f5);pointer-events:none}
+#vprog > i{display:block;height:100%;width:0;background:var(--accent,#0d6a6e);transition:width .06s linear}
+@media print{#vprog{display:none}}
+
+#decisions ul.dec{margin:0 0 14px 22px}
+#decisions ul.dec li{margin-bottom:15px;max-width:76ch}
+</style>
+</head>
+<body data-doc="artifact-template-1--sample" data-group="Samples" data-comments-only data-author="Reviewer">
+<div class="cf-banner" id="cf-banner">Comments are unavailable: start the local server with <code>python3 server.py</code> in the docs-viewer folder, then open <code>http://localhost:8765</code>.</div>
+<button class="btn btn-subtle cf-panel-toggle" id="panel-btn" type="button">Comments <span class="cf-count" id="panel-count">0</span></button>
+
+<div id="vprog" aria-hidden="true"><i></i></div>
+<div id="vctl" aria-label="Document version"><span class="vctl-label">Version</span><button class="vctl-btn" data-v="2" aria-current="true" title="2026-12-02 &mdash; Clarify the sample">v2</button><button class="vctl-btn" data-v="1" aria-current="false" title="2026-12-01 &mdash; Initial version">v1</button><span class="vctl-date" id="vctl-date">2026-12-02</span></div>
+
+<div id="content">
+<div class="vpane" data-v="2">
+<div class="shell">
+
+<nav>
+  <div class="navtitle">Contents</div>
+  <ol>
+    <li><a href="#problem">Problem</a></li>
+    <li><a href="#goal">Goal</a></li>
+    <li><a href="#data">Data model</a>
+      <ol>
+        <li><a href="#model">The table</a></li>
+        <li><a href="#excluded">Deliberately excluded</a></li>
+      </ol>
+    </li>
+    <li><a href="#apis">APIs and permissions</a>
+      <ol>
+        <li><a href="#writers">Who writes, and how</a></li>
+        <li><a href="#create">Create and delete</a></li>
+        <li><a href="#read">Read</a></li>
+      </ol>
+    </li>
+    <li><a href="#not">Deliberately not building</a></li>
+    <li><a href="#work">Work breakdown</a></li>
+    <li><a href="#decisions">Open decisions</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<header class="top">
+  <p class="eyebrow">Reading tools &middot; implementation scope</p>
+  <h1>Saved reading lists</h1>
+  <p class="lede">Let readers save articles for later and find them again without remembering where they saw the link. One table, three endpoints.</p>
+</header>
+
+<section id="problem" class="provider">
+<h2><span class="idx">01</span>Problem</h2>
+
+<p>Readers store links in chats and browser tabs. Neither gives them a reliable way to see what they have already saved.</p>
+
+<div class="callout warn">
+<p><strong>One list per reader.</strong> This design does not introduce shared collections.</p>
+</div>
+
+<h4>Today versus after</h4>
+<div class="scroller">
+<table>
+<thead><tr><th>Question</th><th>Today</th><th>After</th></tr></thead>
+<tbody>
+<tr><td>What did I save to read later?</td><td>Search chats and open tabs</td><td>One list, newest first</td></tr>
+<tr><td>Have I already saved this article?</td><td>Unanswerable</td><td>Shown on the article page</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout open">
+<p><strong>Articles can be unpublished.</strong> A saved entry may point to an article that is no longer available; see the open decisions.</p>
+</div>
+</section>
+
+<section id="goal" class="provider">
+<h2><span class="idx">02</span>Goal</h2>
+
+<p>Save, list, and remove articles from a personal reading list. It is not a bookmarking service for arbitrary links.</p>
+
+<div class="meta">
+  <div><dt>New model</dt><dd><code>SavedArticle</code></dd></div>
+  <div><dt>Audience</dt><dd>Signed-in readers</dd></div>
+  <div><dt>Endpoints</dt><dd>3</dd></div>
+  <div><dt>Scope</dt><dd>One personal list</dd></div>
+</div>
+
+<h4>Use cases</h4>
+<ul>
+  <li>What did I save to read later?</li>
+  <li>Have I already saved this article?</li>
+</ul>
+
+<h4>Not a goal</h4>
+<ul>
+  <li>Shared or collaborative lists: they need sharing permissions and are out of scope for a first version.</li>
+</ul>
+</section>
+
+<section id="data" class="provider">
+<h2><span class="idx">03</span>Data Model</h2>
+
+<h3 id="model">03.1 &nbsp;The table</h3>
+
+<pre><code><span class="kw">class</span> SavedArticle(BaseModel):
+    reader_id   = CharField(max_length=<span class="str">64</span>)    <span class="cmt"># from the sign-in, never the request body</span>
+    article_id  = CharField(max_length=<span class="str">64</span>)
+    saved_at    = DateTimeField()
+
+    <span class="kw">class</span> Meta:
+        indexes = [Index(fields=[<span class="str">"reader_id"</span>, <span class="str">"-saved_at"</span>])]
+        unique_together = [(<span class="str">"reader_id"</span>, <span class="str">"article_id"</span>)]</code></pre>
+
+<p>One row per saved article. Saving the same article twice keeps one row.</p>
+
+<div class="scroller">
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td class="f">reader_id</td><td class="t">str</td><td>Owner of the saved article.</td></tr>
+<tr><td class="f">article_id</td><td class="t">str</td><td>Article in the list; unique per reader.</td></tr>
+<tr><td class="f">saved_at</td><td class="t">datetime</td><td>When the reader saved it.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="excluded">03.2 &nbsp;Deliberately excluded</h3>
+<p>No folder, shared-list, or custom sort fields in this version.</p>
+
+<div class="scroller">
+<table>
+<thead><tr><th>Not included</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Folders or tags</td><td>Readers have not asked for grouping yet; one list answers the use cases.</td></tr>
+<tr><td>Custom sort order</td><td>Newest first covers reading later; a position field would need reordering endpoints.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="apis" class="provider">
+<h2><span class="idx">04</span>APIs and Permissions</h2>
+
+<h3 id="writers">04.1 &nbsp;Who writes, and how</h3>
+<p>Only the signed-in reader can change their list. Derive the reader ID from the sign-in, not from the request body.</p>
+
+<div class="scroller">
+<table>
+<thead><tr><th>Caller</th><th>How</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>A reader, through the article page</td><td>REST endpoints</td><td><a href="#create">04.2</a></td></tr>
+<tr><td>A reader, through the list screen</td><td>REST endpoints</td><td><a href="#read">04.3</a></td></tr>
+<tr><td>Another service</td><td>Not supported</td><td>&mdash;</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="create">04.2 &nbsp;Create and delete</h3>
+
+<h4>Create</h4>
+<div class="ep"><span class="verb post">POST</span><span class="path">api/v1/reading-list</span></div>
+
+<div class="scroller">
+<table>
+<thead><tr><th>Field</th><th>Type</th><th></th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td class="f">article_id</td><td class="t">str</td><td><span class="p1">required</span></td><td>Article to save</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Server-assigned and never accepted from the client: <code>reader_id</code>, <code>saved_at</code>. Saving an article that is already in the list returns the existing entry.</p>
+
+<h4>Delete</h4>
+<div class="ep"><span class="verb del">DELETE</span><span class="path">api/v1/reading-list/{article_id}</span></div>
+<p>Remove the entry without changing the article. Saving or removing the same entry twice leaves the list unchanged.</p>
+
+<h3 id="read">04.3 &nbsp;Read</h3>
+<div class="ep"><span class="verb get">GET</span><span class="path">api/v1/reading-list</span></div>
+
+<div class="scroller">
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th></th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td class="f">page</td><td class="t">int</td><td><span class="p2">optional</span></td><td>Pagination; the signed-in reader&rsquo;s list, newest first</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout">
+<p><strong>Permissions.</strong> Reading and changing a list are both restricted to its owner.</p>
+</div>
+</section>
+
+<section id="not" class="provider">
+<h2><span class="idx">05</span>Deliberately Not Building</h2>
+
+<div class="scroller">
+<table>
+<thead><tr><th>Not building</th><th>Why</th><th>What we do instead</th></tr></thead>
+<tbody>
+<tr><td>Shared lists and folders</td><td>No evidence yet that readers need them</td><td>Start with one list and check how readers use it</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="work" class="provider">
+<h2><span class="idx">06</span>Work Breakdown</h2>
+
+<div class="scroller">
+<table>
+<thead><tr><th>Task</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Add the saved-article record</td><td class="t">articles</td></tr>
+<tr><td>Connect the article and list screens</td><td class="t">web</td></tr>
+<tr><td>Verify duplicate saves and access boundaries</td><td class="t">articles</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="decisions" class="provider">
+<h2><span class="idx">07</span>Open Decisions</h2>
+
+<p>None of these blocks starting. Each needs an answer from product.</p>
+
+<ul class="dec">
+<li><strong>Should we keep unavailable articles visible?</strong><br>
+This determines whether the list can explain why a saved link no longer works.</li>
+<li><strong>Is there a limit on list size?</strong><br>
+Without one, pagination covers large lists; with one, saving needs a clear error.</li>
+</ul>
+</section>
+
+<section id="sources" class="provider">
+<h2><span class="idx">08</span>Sources</h2>
+
+<p>Synthetic example for testing the template. It describes no existing system; the paths are illustrative:</p>
+
+<ul>
+  <li><code>articles/models.py</code> &mdash; where the saved-article record lives (03)</li>
+  <li><code>web/reading_list.js</code> &mdash; the list screen (04.3)</li>
+</ul>
+
+<h4>Not verified</h4>
+<ul>
+  <li>Whether article IDs stay stable when an article is republished.</li>
+</ul>
+</section>
+
+</main>
+</div>
+</div>
+
+<div class="vpane" data-v="1" hidden>
+<div class="shell">
+
+<nav>
+  <div class="navtitle">Contents</div>
+  <ol>
+    <li><a href="#problem">Problem</a></li>
+    <li><a href="#goal">Goal</a></li>
+    <li><a href="#data">Data model</a>
+      <ol>
+        <li><a href="#model">The table</a></li>
+        <li><a href="#excluded">Deliberately excluded</a></li>
+      </ol>
+    </li>
+    <li><a href="#apis">APIs and permissions</a>
+      <ol>
+        <li><a href="#writers">Who writes, and how</a></li>
+        <li><a href="#create">Create and delete</a></li>
+        <li><a href="#read">Read</a></li>
+      </ol>
+    </li>
+    <li><a href="#not">Deliberately not building</a></li>
+    <li><a href="#work">Work breakdown</a></li>
+    <li><a href="#decisions">Open decisions</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<header class="top">
+  <p class="eyebrow">Reading tools &middot; implementation scope</p>
+  <h1>Personal reading list</h1>
+  <p class="lede">A first draft for a simple saved-articles feature.</p>
+</header>
+
+<section id="problem" class="provider">
+<h2><span class="idx">01</span>Problem</h2>
+
+<p>Readers store links in chats and browser tabs. Neither gives them a reliable way to see what they have already saved.</p>
+
+<div class="callout warn">
+<p><strong>One list per reader.</strong> This design does not introduce shared collections.</p>
+</div>
+
+<h4>Today versus after</h4>
+<div class="scroller">
+<table>
+<thead><tr><th>Question</th><th>Today</th><th>After</th></tr></thead>
+<tbody>
+<tr><td>What did I save to read later?</td><td>Search chats and open tabs</td><td>One list, newest first</td></tr>
+<tr><td>Have I already saved this article?</td><td>Unanswerable</td><td>Shown on the article page</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout open">
+<p><strong>Articles can be unpublished.</strong> A saved entry may point to an article that is no longer available; see the open decisions.</p>
+</div>
+</section>
+
+<section id="goal" class="provider">
+<h2><span class="idx">02</span>Goal</h2>
+
+<p>Save, list, and remove articles from a personal reading list. It is not a bookmarking service for arbitrary links.</p>
+
+<div class="meta">
+  <div><dt>New model</dt><dd><code>SavedArticle</code></dd></div>
+  <div><dt>Audience</dt><dd>Signed-in readers</dd></div>
+  <div><dt>Endpoints</dt><dd>3</dd></div>
+  <div><dt>Scope</dt><dd>One personal list</dd></div>
+</div>
+
+<h4>Use cases</h4>
+<ul>
+  <li>What did I save to read later?</li>
+  <li>Have I already saved this article?</li>
+</ul>
+
+<h4>Not a goal</h4>
+<ul>
+  <li>Shared or collaborative lists: they need sharing permissions and are out of scope for a first version.</li>
+</ul>
+</section>
+
+<section id="data" class="provider">
+<h2><span class="idx">03</span>Data Model</h2>
+
+<h3 id="model">03.1 &nbsp;The table</h3>
+
+<pre><code><span class="kw">class</span> SavedArticle(BaseModel):
+    reader_id   = CharField(max_length=<span class="str">64</span>)    <span class="cmt"># from the sign-in, never the request body</span>
+    article_id  = CharField(max_length=<span class="str">64</span>)
+    saved_at    = DateTimeField()
+
+    <span class="kw">class</span> Meta:
+        indexes = [Index(fields=[<span class="str">"reader_id"</span>, <span class="str">"-saved_at"</span>])]
+        unique_together = [(<span class="str">"reader_id"</span>, <span class="str">"article_id"</span>)]</code></pre>
+
+<p>One row per saved article. Saving the same article twice keeps one row.</p>
+
+<div class="scroller">
+<table>
+<thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td class="f">reader_id</td><td class="t">str</td><td>Owner of the saved article.</td></tr>
+<tr><td class="f">article_id</td><td class="t">str</td><td>Article in the list; unique per reader.</td></tr>
+<tr><td class="f">saved_at</td><td class="t">datetime</td><td>When the reader saved it.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="excluded">03.2 &nbsp;Deliberately excluded</h3>
+<p>No folder, shared-list, or custom sort fields in this version.</p>
+
+<div class="scroller">
+<table>
+<thead><tr><th>Not included</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Folders or tags</td><td>Readers have not asked for grouping yet; one list answers the use cases.</td></tr>
+<tr><td>Custom sort order</td><td>Newest first covers reading later; a position field would need reordering endpoints.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="apis" class="provider">
+<h2><span class="idx">04</span>APIs and Permissions</h2>
+
+<h3 id="writers">04.1 &nbsp;Who writes, and how</h3>
+<p>Only the signed-in reader can change their list. Derive the reader ID from the sign-in, not from the request body.</p>
+
+<div class="scroller">
+<table>
+<thead><tr><th>Caller</th><th>How</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>A reader, through the article page</td><td>REST endpoints</td><td><a href="#create">04.2</a></td></tr>
+<tr><td>A reader, through the list screen</td><td>REST endpoints</td><td><a href="#read">04.3</a></td></tr>
+<tr><td>Another service</td><td>Not supported</td><td>&mdash;</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3 id="create">04.2 &nbsp;Create and delete</h3>
+
+<h4>Create</h4>
+<div class="ep"><span class="verb post">POST</span><span class="path">api/v1/reading-list</span></div>
+
+<div class="scroller">
+<table>
+<thead><tr><th>Field</th><th>Type</th><th></th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td class="f">article_id</td><td class="t">str</td><td><span class="p1">required</span></td><td>Article to save</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Server-assigned and never accepted from the client: <code>reader_id</code>, <code>saved_at</code>. Saving an article that is already in the list returns the existing entry.</p>
+
+<h4>Delete</h4>
+<div class="ep"><span class="verb del">DELETE</span><span class="path">api/v1/reading-list/{article_id}</span></div>
+<p>Remove the entry without changing the article. Saving or removing the same entry twice leaves the list unchanged.</p>
+
+<h3 id="read">04.3 &nbsp;Read</h3>
+<div class="ep"><span class="verb get">GET</span><span class="path">api/v1/reading-list</span></div>
+
+<div class="scroller">
+<table>
+<thead><tr><th>Parameter</th><th>Type</th><th></th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td class="f">page</td><td class="t">int</td><td><span class="p2">optional</span></td><td>Pagination; the signed-in reader&rsquo;s list, newest first</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout">
+<p><strong>Permissions.</strong> Reading and changing a list are both restricted to its owner.</p>
+</div>
+</section>
+
+<section id="not" class="provider">
+<h2><span class="idx">05</span>Deliberately Not Building</h2>
+
+<div class="scroller">
+<table>
+<thead><tr><th>Not building</th><th>Why</th><th>What we do instead</th></tr></thead>
+<tbody>
+<tr><td>Shared lists and folders</td><td>No evidence yet that readers need them</td><td>Start with one list and check how readers use it</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="work" class="provider">
+<h2><span class="idx">06</span>Work Breakdown</h2>
+
+<div class="scroller">
+<table>
+<thead><tr><th>Task</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Add the saved-article record</td><td class="t">articles</td></tr>
+<tr><td>Connect the article and list screens</td><td class="t">web</td></tr>
+<tr><td>Verify duplicate saves and access boundaries</td><td class="t">articles</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="decisions" class="provider">
+<h2><span class="idx">07</span>Open Decisions</h2>
+
+<p>None of these blocks starting. Each needs an answer from product.</p>
+
+<ul class="dec">
+<li><strong>Should we keep unavailable articles visible?</strong><br>
+This determines whether the list can explain why a saved link no longer works.</li>
+<li><strong>Is there a limit on list size?</strong><br>
+Without one, pagination covers large lists; with one, saving needs a clear error.</li>
+</ul>
+</section>
+
+<section id="sources" class="provider">
+<h2><span class="idx">08</span>Sources</h2>
+
+<p>Synthetic example for testing the template. It describes no existing system; the paths are illustrative:</p>
+
+<ul>
+  <li><code>articles/models.py</code> &mdash; where the saved-article record lives (03)</li>
+  <li><code>web/reading_list.js</code> &mdash; the list screen (04.3)</li>
+</ul>
+
+<h4>Not verified</h4>
+<ul>
+  <li>Whether article IDs stay stable when an article is republished.</li>
+</ul>
+</section>
+
+</main>
+</div>
+</div>
+</div>
+
+<script>
+(function(){
+  var ctl=document.getElementById('vctl'); if(!ctl) return;
+  var panes=[].slice.call(document.querySelectorAll('.vpane'));
+  var btns=[].slice.call(ctl.querySelectorAll('.vctl-btn'));
+  var out=document.getElementById('vctl-date');
+  ctl.addEventListener('click',function(e){
+    var b=e.target.closest('.vctl-btn'); if(!b) return;
+    var v=b.getAttribute('data-v');
+    panes.forEach(function(p){ p.hidden = (p.getAttribute('data-v')!==v); });
+    btns.forEach(function(x){ x.setAttribute('aria-current', x===b?'true':'false'); });
+    if(out) out.textContent=(b.getAttribute('title')||'').split(' — ')[0];
+    window.scrollTo(0,0);
+  });
+})();
+</script>
+
+<script>
+(function(){
+  var bar=document.querySelector('#vprog > i'); if(!bar) return;
+  function upd(){
+    var d=document.documentElement;
+    var st=d.scrollTop||document.body.scrollTop;
+    var sh=(d.scrollHeight||document.body.scrollHeight)-d.clientHeight;
+    bar.style.width=(sh>0?Math.min(100,st/sh*100):0)+'%';
+  }
+  addEventListener('scroll',upd,{passive:true});
+  addEventListener('resize',upd,{passive:true});
+  if(window.ResizeObserver){try{new ResizeObserver(upd).observe(document.body);}catch(e){}}
+  upd();
+})();
+</script>
+
+<aside class="c-panel" id="c-panel">
+  <div class="c-head">
+    <h5>Comments</h5>
+    <div class="c-tabs"><button id="tab-open" type="button">Open</button><button id="tab-done" type="button">Resolved</button></div>
+  </div>
+  <div id="c-list"></div>
+  <div class="c-compose">
+    <textarea id="c-page-text" placeholder="Add a page comment"></textarea>
+    <div class="row"><input type="text" id="c-author" placeholder="Your name"><button class="btn btn-primary" id="c-page-send" type="button">Comment</button></div>
+  </div>
+</aside>
+
+<button class="ic-fab" id="ic-fab" type="button">Comment</button>
+<div class="ic-pop" id="ic-pop">
+  <div class="q" id="ic-quote"></div>
+  <textarea id="ic-text" placeholder="Add a comment (Cmd+Enter to save)"></textarea>
+  <input type="text" id="ic-author" placeholder="Your name" style="margin-top:8px">
+  <div class="row"><button class="btn btn-subtle" id="ic-cancel" type="button">Cancel</button><button class="btn btn-primary" id="ic-save" type="button">Save</button></div>
+</div>
+
+<script src="/confluence.js"></script>
+</body>
+</html>

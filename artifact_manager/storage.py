@@ -1,0 +1,112 @@
+"""SQLite implementation of the comment store."""
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+import sqlite3
+from uuid import uuid4
+
+
+class Comments:
+    def __init__(self, database):
+        self.database = Path(database)
+        self.database.parent.mkdir(parents=True, exist_ok=True)
+        with closing(self._connect()) as db, db:
+            db.execute("PRAGMA journal_mode = WAL")
+            db.execute("""CREATE TABLE IF NOT EXISTS comments (
+                id TEXT PRIMARY KEY, page TEXT NOT NULL, parent TEXT REFERENCES comments(id),
+                author TEXT NOT NULL, body TEXT NOT NULL, quote TEXT, item TEXT, created TEXT NOT NULL,
+                resolved INTEGER NOT NULL DEFAULT 0
+            )""")
+            if 'start' not in {row['name'] for row in db.execute('PRAGMA table_info(comments)')}:
+                db.execute("""ALTER TABLE comments ADD COLUMN start INTEGER
+                    CHECK(start IS NULL OR (typeof(start) = 'integer' AND start >= 0))""")
+            columns = {row['name'] for row in db.execute('PRAGMA table_info(comments)')}
+            # Thread state used by agents: who wrote a message, and the root's addressed/working flags.
+            for name, kind in (('agent', 'INTEGER NOT NULL DEFAULT 0'), ('addressed', 'INTEGER NOT NULL DEFAULT 0'),
+                               ('working_at', 'TEXT'), ('working_author', 'TEXT')):
+                if name not in columns:
+                    db.execute(f"ALTER TABLE comments ADD COLUMN {name} {kind}")
+            db.execute("CREATE INDEX IF NOT EXISTS comments_page ON comments(page)")
+            db.execute("""CREATE TABLE IF NOT EXISTS review_items (
+                page TEXT NOT NULL, id TEXT NOT NULL, status TEXT NOT NULL, updated_at TEXT NOT NULL,
+                PRIMARY KEY (page, id)
+            )""")
+
+    def _connect(self):
+        db = sqlite3.connect(self.database)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+        return db
+
+    @staticmethod
+    def _record(row):
+        result = dict(row)
+        for flag in ("resolved", "agent", "addressed"):
+            result[flag] = bool(result[flag])
+        return result
+
+    def list(self, page):
+        with closing(self._connect()) as db:
+            return [self._record(row) for row in db.execute(
+                "SELECT * FROM comments WHERE page=? ORDER BY rowid", (page,))]
+
+    def add(self, page, comment):
+        start = comment.get('start')
+        if start is not None and (type(start) is not int or not 0 <= start < 2**63 or not comment['quote']):
+            raise ValueError('start must be a nonnegative SQLite integer on an inline comment')
+        with closing(self._connect()) as db, db:
+            if comment["parent"] and not db.execute(
+                "SELECT 1 FROM comments WHERE page=? AND id=?", (page, comment["parent"])
+            ).fetchone():
+                raise LookupError("parent comment not found on this page")
+            key = uuid4().hex
+            db.execute("""INSERT INTO comments(id,page,parent,author,body,quote,item,start,created,agent)
+                VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                (key, page, comment["parent"], comment["author"], comment["body"],
+                 comment["quote"], comment["item"], start, datetime.now(timezone.utc).isoformat(),
+                 bool(comment.get("agent"))))
+            return self._record(db.execute("SELECT * FROM comments WHERE id=?", (key,)).fetchone())
+
+    def item_states(self, page):
+        with closing(self._connect()) as db:
+            return {row["id"]: {"status": row["status"], "updated_at": row["updated_at"]}
+                    for row in db.execute("SELECT * FROM review_items WHERE page=? ORDER BY id", (page,))}
+
+    def set_item_states(self, page, ids, status):
+        now = datetime.now(timezone.utc).isoformat()
+        with closing(self._connect()) as db, db:
+            db.executemany("""INSERT INTO review_items(page,id,status,updated_at) VALUES(?,?,?,?)
+                ON CONFLICT(page,id) DO UPDATE SET status=excluded.status, updated_at=excluded.updated_at""",
+                ((page, key, status, now) for key in ids))
+        return self.item_states(page)
+
+    def delete(self, page, key):
+        with closing(self._connect()) as db, db:
+            db.execute("""WITH RECURSIVE thread(id) AS (
+                SELECT id FROM comments WHERE page=? AND id=? AND parent IS NULL
+                UNION ALL
+                SELECT c.id FROM comments c JOIN thread t ON c.parent=t.id WHERE c.page=?
+            ) DELETE FROM comments WHERE page=? AND id IN (SELECT id FROM thread)""",
+                       (page, key, page, page))
+            if not db.execute('SELECT changes()').fetchone()[0]:
+                raise LookupError('thread not found')
+
+    THREAD_FIELDS = ("addressed", "item", "working_at", "working_author")
+
+    def update_thread(self, page, key, **fields):
+        """Set thread-level fields on a root comment."""
+        if not fields or set(fields) - set(self.THREAD_FIELDS):
+            raise ValueError("unknown thread field")
+        with closing(self._connect()) as db, db:
+            updated = db.execute("UPDATE comments SET " + ", ".join(f"{name}=?" for name in fields)
+                                 + " WHERE page=? AND id=? AND parent IS NULL", (*fields.values(), page, key))
+            if not updated.rowcount:
+                raise LookupError("thread not found")
+
+    def resolve(self, page, key, resolved):
+        with closing(self._connect()) as db, db:
+            updated = db.execute("UPDATE comments SET resolved=? WHERE page=? AND id=? AND parent IS NULL",
+                                 (resolved, page, key))
+            if not updated.rowcount:
+                raise LookupError("thread not found")
+            return self._record(db.execute("SELECT * FROM comments WHERE id=?", (key,)).fetchone())

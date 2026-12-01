@@ -1,0 +1,25 @@
+# Implementation notes
+
+## How it works
+
+- **Pages are served as their templates wrote them.** `viewer.py` gives every catalog page a URL (`/pages/<template>/<page>.html`; the Confluence doc keeps the original viewer's `/confluence-docs/sample.html`) and a `data-doc` id. It adds only what the template does not provide: the overlay page list (`web/template-nav.js`) when the template has no page sidebar, and the original viewer's comments-only panel when the page has no comment panel. See [template authoring](templates.md).
+- **The viewer is the original one.** `web/original/` holds copies of the original docs viewer's shared files (`confluence.js`, `confluence.css`, `comments-only.css`, `sidebar.js`, `diff.js`, `resize.js`, `history.html`), unchanged except that `confluence.js` defaults the commenter's name to "You". The Confluence doc and artifact-template-1 samples are checked pixel for pixel against the original templates.
+- **The API is the original one.** `original_comments.py` implements the original viewer server's comment, item-status, and lease API (`/api/comments`, `/api/items`, `/api/leases`) on the SQLite store in `storage.py`, so the original viewer's pages and agent scripts work unchanged. Leases are in memory, one set per server, as in the original.
+- **Agents use the CLI.** `artifact-manager watch` and `artifact-manager comment` (`agent.py`) are the original `watch_comments.py` and `comment.py`, packaged: same requests, same output.
+- **Templates are declarative packs.** `catalog.py` discovers the built-in packs and any in `<workspace>/templates/`, and validates their `template.json`.
+- The original templates, prototypes and design notes are kept privately in `research/` (not published). The app has no runtime dependency on them.
+
+## Remaining work
+
+1. Add artifact creation and a durable version store (`comment snapshot` / `published` in the original scripts). The Confluence doc and artifact-template-1 samples demonstrate comparison and version switching using bundled versions.
+2. Import an existing docs-viewer workspace (pages, comments, versions).
+3. Verify a non-blocking watch integration for each release-target agent and operating system. Idle watching must not call a model.
+4. Verify first install, upgrades, migration, and all supported workflows, then publish to PyPI under the MIT License.
+
+## Verification
+
+- Unit tests: `python -m unittest discover -s tests` covers the routes, templates and their defaults, the comment, item and lease API, and the agent commands run as separate processes against a live server.
+- Browser tests (Playwright with Chromium; set `PLAYWRIGHT_CHROMIUM_PATH` if its bundled browser is not installed):
+  - `tests/native_page.py` and `tests/artifact_template_1_page.py`: pixel comparison with the original templates, plus commenting. They need the private originals in `research/` and are skipped without them.
+  - `tests/pr_review_page.py`: both kinds of PR review, Copy, card actions, and item comments.
+  - `tests/template_defaults.py`: the overlay page list, and that a user-added page looks the same with the comments panel added.

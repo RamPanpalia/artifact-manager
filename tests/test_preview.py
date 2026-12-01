@@ -1,0 +1,193 @@
+import json
+import sqlite3
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from artifact_manager.catalog import Catalog
+from artifact_manager.server import make_server
+from artifact_manager.storage import Comments
+
+
+class PreviewTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.catalog = Catalog(self.root / 'templates')
+        self.store = Comments(self.root / 'review.sqlite3')
+        self.server = make_server(0, self.catalog, self.store)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.url = 'http://127.0.0.1:' + str(self.server.server_port)
+
+    def request(self, path, method='GET', data=None, **headers):
+        body = None if data is None else json.dumps(data).encode()
+        headers = {'Content-Type': 'application/json', **headers}
+        with urlopen(Request(self.url + path, data=body, method=method, headers=headers), timeout=3) as response:
+            return response.status, response.headers, response.read()
+
+    def test_catalog_contains_only_synthetic_samples(self):
+        _, _, body = self.request('/api/catalog')
+        templates = {t['id']: t for t in json.loads(body)['templates']}
+        self.assertEqual(set(templates), {'confluence-doc', 'pr-review', 'artifact-template-1'})
+        self.assertEqual([p['id'] for p in templates['pr-review']['pages']], ['self', 'teammate'])
+        self.assertEqual(templates['pr-review']['comments'], 'items')
+        # One PR review template: Issue + Fix on your own PR, review comments on someone else's.
+        _, _, own = self.request('/pages/pr-review/self.html')
+        _, _, other = self.request('/pages/pr-review/teammate.html')
+        self.assertIn(b'"own": true', own)
+        self.assertIn(b'"own": false', other)
+        for page in (own, other):
+            self.assertIn(b'data-doc="pr-review--', page)
+            self.assertNotIn(b'id="selbar"', page)  # no bulk selection bar
+            self.assertIn(b'data-copy="item"', page)
+        # Redirects to the original page at its own URL, with the comments-only panel.
+        _, headers, document = self.request('/content/artifact-template-1/sample')
+        self.assertIn("frame-ancestors 'none'", headers['Content-Security-Policy'])
+        self.assertIn(b'<body data-doc="artifact-template-1--sample" data-group="Samples" data-comments-only', document)
+        self.assertIn(b'Work Breakdown', document)
+        with self.assertRaises(HTTPError) as result:
+            self.request('/content/confluence-doc/interactive-artifacts-design')
+        self.assertEqual(result.exception.code, 404)
+
+    def test_custom_pack_is_detected_without_app_changes(self):
+        pack = self.root / 'templates' / 'test-notes'
+        pack.mkdir(parents=True)
+        (pack / 'template.json').write_text(json.dumps({'name': 'Test notes', 'version': 1, 'pages': [{'id': 'demo', 'title': 'Note', 'file': 'demo.html'}]}), encoding='utf-8')
+        (pack / 'demo.html').write_text('<h1>Custom template content</h1>', encoding='utf-8')
+        self.assertIn(b'Test notes', self.request('/api/catalog')[2])
+        _, headers, content = self.request('/content/test-notes/demo')
+        self.assertIn(b'Custom template content', content)
+        self.assertNotIn('allow-scripts', headers['Content-Security-Policy'])
+        # Defaults: the overlay page list, and the comments panel commenting on selected text.
+        self.assertIn(b'data-doc="test-notes--demo" data-group="Test notes" data-comments-only>', content)
+        self.assertNotIn(b'data-item-comments', content)
+        self.assertIn(b'<div id="content">\n<h1>Custom template content</h1>', content)
+        self.assertIn(b'<script src="/template-nav.js" data-template="test-notes" data-page="demo" defer>', content)
+        self.assertEqual(json.loads(self.request('/api/comments?doc=test-notes--demo')[2]), [])
+
+    def test_template_options(self):
+        pack = self.root / 'templates' / 'checklist'
+        pack.mkdir(parents=True)
+        manifest = {'name': 'Checklist', 'version': 1, 'sidebar': 'own', 'comments': 'items',
+                    'pages': [{'id': 'demo', 'title': 'Demo', 'file': 'demo.html'}]}
+        (pack / 'template.json').write_text(json.dumps(manifest), encoding='utf-8')
+        (pack / 'demo.html').write_text('<html><body class="x"><p>Item</p></body></html>', encoding='utf-8')
+        _, _, content = self.request('/pages/checklist/demo.html')
+        self.assertIn(b'<body class="x" data-doc="checklist--demo" data-group="Checklist" data-comments-only data-item-comments>', content)
+        self.assertNotIn(b'template-nav.js', content)  # the template brings its own page sidebar
+        # Pages that already include the viewer are served unchanged apart from the page list.
+        _, _, sample = self.request('/pages/pr-review/self.html')
+        self.assertEqual(sample.count(b'/confluence.js'), 1)
+        self.assertNotIn(b'@layer am-viewer', sample)
+        _, _, confluence = self.request('/confluence-docs/sample.html')
+        self.assertNotIn(b'template-nav.js', confluence)
+        # An invalid option is reported, not served.
+        (pack / 'template.json').write_text(json.dumps({**manifest, 'sidebar': 'left'}), encoding='utf-8')
+        warnings = json.loads(self.request('/api/catalog')[2])['warnings']
+        self.assertEqual(warnings[0]['template'], 'checklist')
+        self.assertIn('sidebar must be one of', warnings[0]['error'])
+
+    def call(self, *args, **headers):
+        return json.loads(self.request(*args, **headers)[2])
+
+    def test_comments_are_scoped_persistent_and_threaded(self):
+        doc, other = 'sample', 'artifact-template-1--sample'
+        root = self.call('/api/comments', 'POST', {'doc': doc, 'author': 'Reviewer', 'body': 'Clarify this.', 'quote': 'Heading'})
+        self.assertEqual((root['doc'], root['quote'], root['replies']), (doc, 'Heading', []))
+        thread = self.call(f"/api/comments/{root['id']}/replies", 'POST', {'author': 'Reviewer', 'body': 'Follow-up'})
+        reply = thread['replies'][0]
+        thread = self.call(f"/api/comments/{root['id']}/replies", 'POST', {'body': 'Nested', 'parent_id': reply['id']})
+        self.assertEqual(thread['replies'][1]['parent_id'], reply['id'])
+        self.call(f"/api/comments/{root['id']}", 'PATCH', {'resolved': True})
+        self.assertEqual(len(Comments(self.root / 'review.sqlite3').list('confluence-doc/sample')), 3)
+        self.assertEqual(self.call('/api/comments?doc=' + other), [])
+        self.assertTrue(self.call('/api/comments?doc=' + doc)[0]['resolved'])
+        # A reply can only nest under a reply in the same thread.
+        elsewhere = self.call('/api/comments', 'POST', {'doc': other, 'body': 'Other page'})
+        with self.assertRaises(HTTPError) as result:
+            self.request(f"/api/comments/{elsewhere['id']}/replies", 'POST', {'body': 'Wrong thread', 'parent_id': reply['id']})
+        self.assertEqual(result.exception.code, 400)
+        with self.assertRaises(HTTPError) as result:
+            self.request('/api/comments', 'POST', {'doc': 'no-such-page', 'body': 'Lost'})
+        self.assertEqual(result.exception.code, 404)
+
+    def test_inline_start(self):
+        doc = 'artifact-template-1--sample'
+        for start in (None, 0, 37):
+            record = self.call('/api/comments', 'POST', {'doc': doc, 'body': 'note', 'quote': 'text', 'start': start})
+            self.assertEqual(record['start'], start)
+        self.assertEqual([r['start'] for r in self.call('/api/comments?doc=' + doc)], [None, 0, 37])
+        for invalid in (-1, True, 1.5, '2', 2**63):
+            with self.subTest(invalid=invalid), self.assertRaises(HTTPError) as error:
+                self.request('/api/comments', 'POST', {'doc': doc, 'body': 'note', 'quote': 'text', 'start': invalid})
+            self.assertEqual(error.exception.code, 400)
+
+    def test_old_comments_migrate(self):
+        path = self.root / 'legacy.db'
+        db = sqlite3.connect(path)
+        with db:
+            db.execute('CREATE TABLE comments(id TEXT PRIMARY KEY, page TEXT, parent TEXT, author TEXT, body TEXT, quote TEXT, item TEXT, created TEXT, resolved INTEGER DEFAULT 0)')
+            db.execute("INSERT INTO comments(id,page,body) VALUES('old','p','saved')")
+        db.close()
+        record, = Comments(path).list('p')
+        self.assertEqual(record['body'], 'saved')
+        self.assertIsNone(record['start'])
+
+    def test_delete_thread(self):
+        doc, other = 'artifact-template-1--sample', 'sample'
+
+        def add(page):
+            return self.call('/api/comments', 'POST', {'doc': page, 'body': 'note'})['id']
+
+        root = add(doc)
+        reply = self.call(f'/api/comments/{root}/replies', 'POST', {'body': 'reply'})['replies'][0]['id']
+        self.call(f'/api/comments/{root}/replies', 'POST', {'body': 'nested', 'parent_id': reply})
+        keep, elsewhere = add(doc), add(other)
+        with self.assertRaises(HTTPError) as error:
+            self.request(f'/api/comments/{reply}', 'DELETE')  # only whole threads are deleted
+        self.assertEqual(error.exception.code, 404)
+        self.call(f'/api/comments/{root}', 'DELETE')
+        self.assertEqual([c['id'] for c in self.call('/api/comments?doc=' + doc)], [keep])
+        self.assertEqual([c['id'] for c in self.call('/api/comments?doc=' + other)], [elsewhere])
+        self.assertEqual(Comments(self.root / 'review.sqlite3').list('artifact-template-1/sample')[0]['id'], keep)
+
+    def test_validation_and_browser_origin(self):
+        with self.assertRaises(HTTPError) as result:
+            self.request('/api/comments', 'POST', {'doc': 'sample', 'body': '   '})
+        self.assertEqual(result.exception.code, 400)
+        with self.assertRaises(HTTPError) as result:
+            self.request('/api/comments', 'POST', {'doc': 'sample', 'body': 'External'}, Origin='https://elsewhere.example')
+        self.assertEqual(result.exception.code, 403)
+
+    def test_agent_protocol_matches_original_scripts(self):
+        """The original watch_comments.py / comment.py calls: agent replies, flags and leases."""
+        call = self.call
+        root = call('/api/comments', 'POST', {'doc': 'artifact-template-1--sample', 'body': 'PING', 'author': 'Reviewer'})
+        self.assertIsNotNone(root['working_at'])
+        thread = call(f"/api/comments/{root['id']}/replies", 'POST', {'body': 'Pong', 'author': 'OpenAI', 'agent': True})
+        self.assertIs(thread['replies'][0]['agent'], True)
+        self.assertIsNone(thread['working_at'])
+        self.assertIs(call(f"/api/comments/{root['id']}", 'PATCH', {'addressed': True})['addressed'], True)
+        working = call(f"/api/comments/{root['id']}", 'PATCH', {'working': True, 'working_author': 'OpenAI'})
+        self.assertEqual(working['working_author'], 'OpenAI')
+        self.assertEqual([c['id'] for c in call('/api/comments')], [root['id']])
+
+        lease = {'group': 'Samples', 'session': 'a'}
+        self.assertEqual(call('/api/leases', 'POST', lease)['session'], 'a')
+        with self.assertRaises(HTTPError) as held:
+            self.request('/api/leases', 'POST', {'group': 'Samples', 'session': 'b'})
+        self.assertEqual(held.exception.code, 409)
+        self.assertEqual(call('/api/leases')['Samples']['session'], 'a')
+        call('/api/leases?group=Samples&session=a', 'DELETE')
+        self.assertEqual(call('/api/leases'), {})
+
+
+if __name__ == '__main__':
+    unittest.main()

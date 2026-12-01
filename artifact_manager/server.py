@@ -1,0 +1,88 @@
+"""Loopback HTTP adapter for the preview."""
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import sqlite3
+from urllib.parse import parse_qs, urlsplit
+from . import original_comments, viewer
+
+
+def text_field(data, key, size):
+    value = data.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, str) or len(value) > size:
+        raise ValueError("invalid " + key)
+    return value.strip() or None
+
+
+def make_server(port, catalog, comments):
+    pages = viewer.Pages(catalog)
+    leases = original_comments.Leases()
+
+    class Handler(BaseHTTPRequestHandler):
+        def _send(self, status, content, media, policy=None):
+            self.send_response(status)
+            self.send_header("Content-Type", media)
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            if policy:
+                self.send_header("Content-Security-Policy", policy)
+            self.end_headers()
+            self.wfile.write(content)
+
+        def _json(self, status, data):
+            self._send(status, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+
+        def _payload(self):
+            if self.headers.get_content_type() != "application/json":
+                raise ValueError("expected a JSON request")
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 32768:
+                raise ValueError("invalid request size")
+            result = json.loads(self.rfile.read(length))
+            if not isinstance(result, dict):
+                raise ValueError("expected a JSON object")
+            return result
+
+        def _dispatch(self, method):
+            try:
+                port = self.server.server_port
+                hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+                host = self.headers.get("Host")
+                origin = self.headers.get("Origin")
+                if host not in hosts or (method != "GET" and origin is not None and origin != "http://" + host):
+                    return self._json(403, {"error": "request must come from the local viewer"})
+                path = urlsplit(self.path).path
+                query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+                if original_comments.handle(self, method, path, query, comments, pages, leases):
+                    return
+                if method == "GET":
+                    if viewer.serve(self, path, query, pages):
+                        return
+                    if path == "/api/catalog":
+                        return self._json(200, catalog.listing())
+                return self._json(404, {"error": "not found"})
+            except LookupError as error:
+                return self._json(404, {"error": str(error)})
+            except ValueError as error:
+                return self._json(400, {"error": str(error)})
+            except ConnectionError:
+                # Navigation and cancelled requests can close the socket mid-response.
+                return
+            except (OSError, sqlite3.Error):
+                return self._json(500, {"error": "could not access the local workspace"})
+
+        def do_GET(self):
+            self._dispatch("GET")
+
+        def do_POST(self):
+            self._dispatch("POST")
+
+        def do_DELETE(self):
+            self._dispatch("DELETE")
+
+        def do_PATCH(self):
+            self._dispatch("PATCH")
+
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)

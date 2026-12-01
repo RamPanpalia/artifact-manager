@@ -1,0 +1,29 @@
+/* Comments-only pages (<body data-comments-only>): a page with its own layout and styles, e.g. a PR review
+   checklist, that only gets the right-hand comments panel. The viewer styles load in a lower cascade layer,
+   so the page's own rules win wherever both set the same property. */
+@import url("confluence.css") layer(viewer);
+
+html{scroll-padding-top:0}
+body[data-comments-only]{margin:0}
+body[data-comments-only].panel-open{padding-right:var(--panel-w,360px)}
+body[data-comments-only] .c-panel{position:fixed;top:0;right:0;bottom:0;width:var(--panel-w,360px);height:auto;z-index:55;font-size:14px;line-height:1.55}
+body[data-comments-only] .rz{top:0;height:100vh}
+body[data-comments-only] #content li.item{margin-bottom:0}
+body[data-comments-only] .mark-toggle{left:16px}
+body[data-comments-only] .cf-meta{margin:4px 0 0;padding:0;border:0}
+body[data-comments-only] .meta-chips{margin-left:0}
+body[data-comments-only] .cf-banner{position:sticky;top:0;z-index:56;margin-inline:-16px}
+/* item threads (data-item-comments) */
+.c-item{display:inline-block;max-width:100%;margin:8px 0 2px;padding:1px 8px;border:1px solid var(--border);border-radius:10px;background:var(--bg-sunken);color:var(--link);font:12px var(--mono);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.c-item:hover{border-color:var(--link)}
+.c-filter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 10px;font-size:13px;color:var(--subtle)}
+.c-filter[hidden]{display:none}
+.c-filter .c-item{margin:0}
+.c-filter a{font-size:13px}
+.cf-panel-toggle{position:fixed;top:12px;right:16px;z-index:54;box-shadow:var(--shadow)}
+body.panel-open .cf-panel-toggle,body.panel-open #vctl{right:calc(var(--panel-w,360px) + 16px)}
+@media (max-width:900px){
+  body[data-comments-only].panel-open{padding-right:0}
+  body[data-comments-only] .c-panel{width:min(var(--panel-w,360px),100vw);box-shadow:var(--shadow)}
+  body.panel-open .cf-panel-toggle{display:none}
+}

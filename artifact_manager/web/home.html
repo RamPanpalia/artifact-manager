@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Templates</title>
+<link rel="stylesheet" href="/confluence.css">
+<script>try { var t = localStorage.getItem("cf-theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
+<style>
+.home{max-width:880px;margin:0 auto;padding:40px 24px 80px}
+.home h1{font-size:1.8rem;line-height:1.2;margin:0 0 6px}
+.home .lead{color:var(--subtle);margin:0 0 28px}
+.kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.kind{display:flex;flex-direction:column;gap:6px;padding:20px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);text-decoration:none;transition:border-color .15s,box-shadow .15s}
+.kind:hover{text-decoration:none;border-color:var(--link);box-shadow:var(--shadow)}
+.kind b{font-size:1.1rem}
+.kind span{color:var(--faint);font-size:14px}
+.back{display:inline-block;margin-bottom:14px;font-size:14px}
+.grp{margin-top:26px}
+.grp h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:0 0 8px}
+.grp a.page{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:6px;margin-bottom:6px;color:var(--text)}
+.grp a.page:hover{text-decoration:none;border-color:var(--link);background:var(--hover)}
+.grp .open{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--link);color:#fff;font-size:12px;font-weight:600;line-height:20px;text-align:center}
+.empty{color:var(--faint)}
+</style>
+</head>
+<body>
+<header class="cf-top">
+  <a class="cf-brand" href="/"><i></i>Docs</a>
+</header>
+<main class="home" id="home"></main>
+<script>
+(function () {
+  "use strict";
+  // Same layout as the original viewer's home page, with one card per template.
+  var home = document.getElementById("home");
+  var templates = [];
+
+  function h(tag, props) {
+    var node = document.createElement(tag);
+    Object.keys(props || {}).forEach(function (k) {
+      if (k === "text") node.textContent = props[k]; else node.setAttribute(k, props[k]);
+    });
+    for (var i = 2; i < arguments.length; i++) if (arguments[i]) node.appendChild(arguments[i]);
+    return node;
+  }
+  function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+  function pageUrl(t, p) {
+    // The server redirects each page to the address its original viewer uses.
+    return "/?page=" + encodeURIComponent(t.id) + "/" + encodeURIComponent(p.id);
+  }
+
+  function render() {
+    home.textContent = "";
+    var t = templates.filter(function (x) { return "#" + x.id === location.hash; })[0];
+    if (!t) {
+      home.appendChild(h("h1", { text: "Templates" }));
+      home.appendChild(h("p", { class: "lead", text: "Choose a template to see its pages." }));
+      var cards = h("div", { class: "kinds" });
+      templates.forEach(function (x) {
+        cards.appendChild(h("a", { class: "kind", href: "#" + x.id },
+          h("b", { text: x.name }), h("span", { text: plural(x.pages.length, "page") })));
+      });
+      if (!templates.length) home.appendChild(h("p", { class: "empty", text: "No templates yet." }));
+      home.appendChild(cards);
+      return;
+    }
+    home.appendChild(h("a", { class: "back", href: "#", text: "← All templates" }));
+    home.appendChild(h("h1", { text: t.name }));
+    var box = h("section", { class: "grp" }, h("h2", { text: "Pages" }));
+    t.pages.slice().sort(function (a, b) { return a.title.localeCompare(b.title); }).forEach(function (p) {
+      box.appendChild(h("a", { class: "page", href: pageUrl(t, p) }, h("span", { text: p.title })));
+    });
+    if (!t.pages.length) box.appendChild(h("p", { class: "empty", text: "No pages yet." }));
+    home.appendChild(box);
+  }
+
+  fetch("/api/catalog").then(function (r) { return r.json(); }).then(function (r) {
+    templates = r.templates;
+    render();
+  }).catch(function () {
+    home.appendChild(h("p", { class: "empty", text: "Couldn't load the templates. Is the server running?" }));
+  });
+  addEventListener("hashchange", render);
+})();
+</script>
+</body>
+</html>

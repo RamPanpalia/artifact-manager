@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "artifact-manager"
+version = "0.1.0"
+description = "Review agent-generated work in a local browser, with comments your coding agent can read and answer."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Ram Panpalia" }]
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["ai-agents", "code-review", "comments", "local-first"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Web Environment",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Documentation",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.scripts]
+artifact-manager = "artifact_manager.__main__:main"
+
+# The wheel holds the package with its templates and web assets (HTML, CSS, JS), which load at runtime.
+[tool.hatch.build.targets.wheel]
+packages = ["artifact_manager"]
+
+# The source archive leaves out the tests.
+[tool.hatch.build.targets.sdist]
+include = ["artifact_manager", "README.md", "LICENSE", "pyproject.toml", "docs"]

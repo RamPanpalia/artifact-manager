@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page history</title>
+<link rel="stylesheet" href="/confluence.css">
+</head>
+<body>
+
+<header class="cf-top">
+  <a class="cf-brand" href="/"><i></i>Docs</a>
+  <span class="cf-doc" id="h-doc">Page history</span>
+  <span class="sp"></span>
+  <button class="btn btn-subtle" id="theme-btn" type="button">Theme</button>
+</header>
+
+<div class="cf-layout">
+  <aside class="cf-side" id="cf-side">
+    <h6>Pages</h6><div id="side-pages"></div>
+    <h6>Versions</h6><div id="side-versions"></div>
+  </aside>
+  <main class="cf-main">
+    <div class="cf-page">
+      <div class="cf-crumb" id="h-crumb"></div>
+      <h1 class="cf-title" id="h-title"></h1>
+      <div class="cf-meta" id="h-meta"></div>
+      <div id="h-banner"></div>
+      <div id="content"></div>
+    </div>
+  </main>
+</div>
+
+<script src="sidebar.js"></script>
+<script src="diff.js"></script>
+<script>
+(function () {
+  "use strict";
+  var q = new URLSearchParams(location.search);
+  var DOC = q.get("doc") || "";
+  var V = parseInt(q.get("v"), 10) || 0;
+  var CMP = parseInt(q.get("compare"), 10) || 0;
+  function $(s) { return document.querySelector(s); }
+  function esc(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+  function fmt(iso) { return new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }); }
+  function link(params) { return "/history.html?" + new URLSearchParams(Object.assign({ doc: DOC }, params)).toString(); }
+
+  /* theme */
+  var root = document.documentElement;
+  try { var t = localStorage.getItem("cf-theme"); if (t) root.setAttribute("data-theme", t); } catch (e) {}
+  $("#theme-btn").addEventListener("click", function () {
+    var cur = root.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    var next = cur === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("cf-theme", next); } catch (e) {}
+  });
+
+  window.cfRenderPages($("#side-pages"), DOC);
+
+  function load(n) {
+    return fetch("/versions/" + encodeURIComponent(DOC) + "/v" + n + ".html").then(function (r) {
+      if (!r.ok) throw new Error("missing version " + n);
+      return r.text();
+    }).then(function (text) {
+      var d = new DOMParser().parseFromString(text, "text/html");
+      var title = d.querySelector(".cf-title");
+      var content = d.getElementById("content");
+      return { title: title ? title.textContent : "", html: content ? content.innerHTML : "" };
+    });
+  }
+
+  /* ---------- views ---------- */
+  function sideVersions(vs, current) {
+    var box = $("#side-versions");
+    vs.slice().reverse().forEach(function (ver) {
+      var a = document.createElement("a");
+      a.href = link({ v: ver.v });
+      a.className = "ver" + (ver.v === current ? " on" : "");
+      a.innerHTML = "<b>v" + ver.v + "</b><span>" + esc(new Date(ver.date).toLocaleDateString(undefined, { day: "numeric", month: "short" })) + "</span>";
+      box.appendChild(a);
+    });
+  }
+
+  if (!DOC) { $("#h-title").textContent = "No page selected"; return; }
+
+  fetch("/api/versions?doc=" + encodeURIComponent(DOC)).then(function (r) { return r.json(); }).then(function (info) {
+    var vs = info.versions, latest = vs.length;
+    var page = info.file ? "/" + info.file : "/";
+    $("#h-crumb").innerHTML = '<a href="' + esc(page) + '">Back to page</a> / Page history';
+    sideVersions(vs, V);
+    if (!latest) { $("#h-title").textContent = "No versions saved yet"; return; }
+
+    if (!V) {
+      /* list */
+      return load(latest).then(function (cur) {
+        $("#h-title").textContent = cur.title;
+        $("#h-doc").textContent = "Page history: " + cur.title;
+        $("#h-meta").textContent = latest + " version" + (latest > 1 ? "s" : "");
+        var opts = vs.map(function (x) { return '<option value="' + x.v + '">v' + x.v + "</option>"; }).join("");
+        var rows = vs.slice().reverse().map(function (x) {
+          var links = '<a href="' + esc(link({ v: x.v })) + '">View</a>';
+          if (x.v > 1) links += '<a href="' + esc(link({ v: x.v - 1, compare: x.v })) + '">Compare with previous</a>';
+          if (x.v < latest) links += '<a href="' + esc(link({ v: x.v, compare: latest })) + '">Compare with current</a>';
+          return "<tr><td><b>v" + x.v + "</b>" + (x.v === latest ? '<span class="cur">current</span>' : "") + "</td><td>" + esc(fmt(x.date)) +
+            '</td><td class="note">' + esc(x.note) + '</td><td class="hist-links">' + links + "</td></tr>";
+        }).join("");
+        $("#content").innerHTML =
+          '<form class="cmp-form" id="cmp">Compare <select name="v">' + opts + '</select> with <select name="compare">' + opts +
+          '</select> <button class="btn btn-subtle" type="submit">Compare</button></form>' +
+          '<div class="tbl"><table class="hist-table"><thead><tr><th>Version</th><th>Saved</th><th>Change</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+        var form = $("#cmp");
+        form.compare.value = String(latest);
+        form.v.value = String(Math.max(1, latest - 1));
+        form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var a = +form.v.value, b = +form.compare.value;
+          if (a === b) return;
+          location.href = link({ v: Math.min(a, b), compare: Math.max(a, b) });
+        });
+      });
+    }
+
+    var ver = vs[V - 1];
+    if (!ver) { $("#h-title").textContent = "Version " + V + " not found"; return; }
+
+    if (CMP) {
+      var other = vs[CMP - 1];
+      if (!other) { $("#h-title").textContent = "Version " + CMP + " not found"; return; }
+      return Promise.all([load(V), load(CMP)]).then(function (pair) {
+        var res = window.cfDiffHtml(pair[0].html, pair[1].html);
+        $("#h-title").textContent = pair[1].title;
+        $("#h-doc").textContent = "Compare v" + V + " → v" + CMP;
+        $("#h-meta").textContent = "Comparing v" + V + " (" + fmt(ver.date) + ") with v" + CMP + " (" + fmt(other.date) + ")";
+        $("#h-banner").innerHTML = '<div class="panel"><div><p class="legend"><strong>v' + V + " → v" + CMP + "</strong> · " +
+          res.changes + " change" + (res.changes === 1 ? "" : "s") + ' · <ins class="diff">added</ins><del class="diff">removed</del></p>' +
+          (CMP !== V + 1 ? "" : '<p>Change in v' + CMP + ": " + esc(other.note) + "</p>") + "</div></div>";
+        $("#content").innerHTML = res.html;
+      });
+    }
+
+    return load(V).then(function (doc) {
+      $("#h-title").textContent = doc.title;
+      $("#h-doc").textContent = "v" + V + ": " + doc.title;
+      $("#h-meta").textContent = "v" + V + " of " + latest + " · " + fmt(ver.date) + " · " + ver.note;
+      var nav = [];
+      if (V < latest) nav.push('You are viewing an old version of this page. <a href="' + esc(page) + '">View the current version</a> or <a href="' + esc(link({ v: V, compare: latest })) + '">compare with current</a>.');
+      else nav.push('This is the current version. <a href="' + esc(page) + '">Open the page</a>.');
+      if (V > 1) nav.push('<a href="' + esc(link({ v: V - 1, compare: V })) + '">See what changed in this version</a>.');
+      $("#h-banner").innerHTML = '<div class="panel ' + (V < latest ? "panel-warn" : "") + '"><div><p>' + nav.join(" ") + "</p></div></div>";
+      $("#content").innerHTML = doc.html;
+    });
+  }).catch(function (e) {
+    $("#h-title").textContent = "Could not load history";
+    $("#h-meta").textContent = String(e);
+  });
+})();
+</script>
+<script src="resize.js"></script>
+</body>
+</html>

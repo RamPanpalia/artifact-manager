@@ -1,0 +1,12 @@
+{
+  "name": "Confluence doc",
+  "version": 1,
+  "sidebar": "own",
+  "pages": [
+    {
+      "id": "sample",
+      "title": "Sample page",
+      "file": "sample.html"
+    }
+  ]
+}

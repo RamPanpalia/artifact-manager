@@ -1,0 +1,11 @@
+{
+  "name": "artifact-template-1",
+  "version": 1,
+  "pages": [
+    {
+      "id": "sample",
+      "title": "Design: saved reading lists",
+      "file": "sample.html"
+    }
+  ]
+}
