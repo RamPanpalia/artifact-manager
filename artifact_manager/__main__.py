@@ -21,7 +21,7 @@ def serve(args, parser):
 
     catalog = Catalog(args.workspace / "templates")
     comments = Comments(args.workspace / "review.sqlite3")
-    with make_server(args.port, catalog, comments) as server:
+    with make_server(args.port, catalog, comments, args.repo) as server:
         print(f"Artifact Manager: http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()
@@ -37,6 +37,7 @@ def build_parser():
     s.add_argument("--port", type=int, default=8877, help="loopback HTTP port (default: 8877)")
     s.add_argument("--workspace", type=Path, default=Path.home() / ".artifact-manager",
                    help="local data directory (default: ~/.artifact-manager)")
+    s.add_argument('--repo', type=Path, default=Path.cwd(), help='Git checkout to review (default: current directory)')
     s.set_defaults(run=serve)
     agent.add_parsers(subparsers)
     return parser

@@ -35,7 +35,7 @@ class PreviewTests(unittest.TestCase):
     def test_catalog_contains_only_synthetic_samples(self):
         _, _, body = self.request('/api/catalog')
         templates = {t['id']: t for t in json.loads(body)['templates']}
-        self.assertEqual(set(templates), {'confluence-doc', 'pr-review', 'artifact-template-1'})
+        self.assertEqual(set(templates), {'confluence-doc', 'pr-review', 'artifact-template-1', 'github-diff'})
         self.assertEqual([p['id'] for p in templates['pr-review']['pages']], ['self', 'teammate'])
         self.assertEqual(templates['pr-review']['comments'], 'items')
         # One PR review template: Issue + Fix on your own PR, review comments on someone else's.

@@ -19,6 +19,8 @@ SAMPLES = {
 }
 STATIC = {'/confluence.css', '/comments-only.css', '/confluence.js', '/diff.js', '/sidebar.js', '/resize.js',
           '/history.html', '/openai-blossom-white.svg'}
+# The app's own files: the page list, Confluence panel additions, and the GitHub diff template's scripts.
+APP_FILES = {'/template-nav.js', '/confluence-panel.js', '/diff-sidebar.js', '/diff-syntax.js', '/diff-syntax.css'}
 MEDIA = {'css': 'text/css; charset=utf-8', 'html': 'text/html; charset=utf-8', 'js': 'text/javascript; charset=utf-8',
          'svg': 'image/svg+xml'}
 # The original viewer sends no CSP; this allows what its pages use (inline code, Google Fonts, data: icons).
@@ -93,13 +95,46 @@ class Pages:
                                'sidebar': template['sidebar'], 'comments': template['comments']})
         return result
 
-    def doc_keys(self):
-        """data-doc id -> comment store key."""
-        return {entry['doc']: entry['key'] for entry in self.entries()}
+    def doc_keys(self, comments=None):
+        """data-doc id -> comment store key, including GitHub diff views (see DiffDocs)."""
+        docs = DiffDocs({entry['doc']: entry['key'] for entry in self.entries()})
+        if comments is not None:
+            for key in comments.pages(DIFF_KEY + '@'):
+                docs[DIFF_DOC + '@' + key.split('@', 1)[1]] = key
+        return docs
+
+
+# The GitHub diff page reviews one of several targets (worktrees and branches, chosen in its sidebar);
+# each has its own comments under "github-diff--local@<target id>". They exist on demand, so they are
+# matched by pattern rather than listed in the catalog.
+DIFF_DOC, DIFF_KEY = 'github-diff--local', 'github-diff/local'
+_DIFF_TARGET = re.compile(r'github-diff--local@([A-Za-z0-9][A-Za-z0-9._~-]{0,103})')
+
+
+class DiffDocs(dict):
+    def __contains__(self, doc):
+        return dict.__contains__(self, doc) or bool(isinstance(doc, str) and _DIFF_TARGET.fullmatch(doc))
+
+    def __getitem__(self, doc):
+        if dict.__contains__(self, doc):
+            return dict.__getitem__(self, doc)
+        match = _DIFF_TARGET.fullmatch(doc) if isinstance(doc, str) else None
+        if match:
+            return DIFF_KEY + '@' + match.group(1)
+        raise KeyError(doc)
 
 
 def decorate(page, entry):
     """Add the overlay page list and the comment panel where the template has neither."""
+    if entry['key'] == 'github-diff/local':
+        # The local diff owns its file navigation and line comments; it only needs its comment id and group.
+        text = page.decode('utf-8')
+        body = _BODY.search(text)
+        if body:
+            tag = re.sub(r'\sdata-(doc|group)="[^"]*"', '', body.group(0))
+            tag = tag[:-1] + f' data-doc="{entry["doc"]}" data-group="{html.escape(entry["group"])}">'
+            text = text[:body.start()] + tag + text[body.end():]
+        return text.encode('utf-8')
     text = page.decode('utf-8')
     if '/confluence.js' in text:
         # The page brings its own panel. Its comment id is still the server's, so a page copied from
@@ -134,6 +169,8 @@ def decorate(page, entry):
             head = _CLOSE_HEAD.search(text)
             if head:
                 text = text[:head.start()] + _PANEL_HEAD + text[head.start():]
+    if entry['template'] == 'confluence-doc':
+        text = text.replace('<script src="/confluence.js">', '<script src="/confluence-panel.js"></script>\n<script src="/confluence.js">', 1)
     if entry['sidebar'] == 'overlay':
         script = ('<script src="/template-nav.js" data-template="%s" data-page="%s" defer></script>\n'
                   % (entry['template'], entry['key'].split('/', 1)[1]))
@@ -144,13 +181,13 @@ def decorate(page, entry):
     return text.encode('utf-8')
 
 
-def serve(handler, path, query, pages):
+def serve(handler, path, query, pages, comments=None):
     if path in STATIC:
         handler._send(200, (ASSETS / path[1:]).read_bytes(), MEDIA[path.rsplit('.', 1)[1]],
                       POLICY if path.endswith('.html') else None)
         return True
-    if path == '/template-nav.js':
-        handler._send(200, (WEB / 'template-nav.js').read_bytes(), 'text/javascript; charset=utf-8')
+    if path in APP_FILES:
+        handler._send(200, (WEB / path[1:]).read_bytes(), MEDIA[path.rsplit('.', 1)[1]])
         return True
     if path == '/' and 'page' not in query:
         # Template picker; uses the original viewer's inline styles and script.
@@ -178,8 +215,16 @@ def serve(handler, path, query, pages):
             page = page.replace(b'formatting and review controls', b'formatting')
         handler._send(200, decorate(page, entry), 'text/html; charset=utf-8', POLICY)
     elif path == '/api/pages':
-        handler._json(200, [{'file': e['url'][1:], 'title': e['title'], 'group': e['group'], 'doc': e['doc'],
-                             'kind': e['kind']} for e in entries])
+        listed = [{'file': e['url'][1:], 'title': e['title'], 'group': e['group'], 'doc': e['doc'],
+                   'kind': e['kind']} for e in entries]
+        # GitHub diff views that have comments, so `artifact-manager watch` reports them under the same group.
+        diff = by_key.get(DIFF_KEY)
+        if diff and comments is not None:
+            for key in comments.pages(DIFF_KEY + '@'):
+                target = key.split('@', 1)[1]
+                listed.append({'file': diff['url'][1:] + '?target=' + target, 'title': diff['title'] + ' · ' + target,
+                               'group': diff['group'], 'doc': DIFF_DOC + '@' + target, 'kind': diff['kind']})
+        handler._json(200, listed)
     elif path == '/api/versions' and query.get('doc') == ['sample']:
         handler._json(200, {'doc': 'sample', 'group': 'Samples', 'title': 'Sample page', 'kind': 'doc',
                             'file': 'confluence-docs/sample.html', 'versions': [

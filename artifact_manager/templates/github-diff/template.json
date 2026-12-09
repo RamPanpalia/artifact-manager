@@ -1,0 +1,6 @@
+{
+  "name": "GitHub diff",
+  "version": 1,
+  "sidebar": "own",
+  "pages": [{"id": "local", "title": "Local changes", "file": "diff.html"}]
+}

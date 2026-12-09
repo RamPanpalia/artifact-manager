@@ -257,7 +257,10 @@ def run_guide(args, parser):
     from pathlib import Path
 
     package = Path(__file__).parent
-    print((package / "guide.md").read_text(encoding="utf-8").rstrip())
+    text = (package / "guide.md").read_text(encoding="utf-8").rstrip()
+    # A console that can't show a character (e.g. cp1252 on Windows) gets a "?" rather than a crash.
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    print(text.encode(encoding, "replace").decode(encoding))
     print("\n## Paths on this machine\n")
     print("- Bundled templates (copy pages from here): %s" % (package / "templates"))
     print("- Your templates (add your own here): %s" % (Path.home() / ".artifact-manager" / "templates"))

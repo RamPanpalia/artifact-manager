@@ -1,0 +1,17 @@
+/* Syntax colours for the GitHub diff template: GitHub's own (computed from github.com's prettylights
+   classes, light and dark). keyword = pl-k, function = pl-en, constant/number = pl-c1, string = pl-s,
+   comment = pl-c, tag = pl-ent. */
+.diff-syntax-keyword{color:#cf222e}
+.diff-syntax-function{color:#6639ba}
+.diff-syntax-constant,.diff-syntax-number{color:#0550ae}
+.diff-syntax-string{color:#0a3069}
+.diff-syntax-comment{color:#59636e}
+.diff-syntax-tag{color:#116329}
+@media (prefers-color-scheme:dark){
+  .diff-syntax-keyword{color:#ff7b72}
+  .diff-syntax-function{color:#d2a8ff}
+  .diff-syntax-constant,.diff-syntax-number{color:#79c0ff}
+  .diff-syntax-string{color:#a5d6ff}
+  .diff-syntax-comment{color:#9198a1}
+  .diff-syntax-tag{color:#7ee787}
+}

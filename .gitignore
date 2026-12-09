@@ -7,3 +7,6 @@ dist/
 
 # Private: the original templates, prototypes and scope docs
 research/
+
+# Exported agent session transcripts
+pi-session-*.html

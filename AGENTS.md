@@ -16,7 +16,8 @@ Artifact Manager serves review pages made from templates in a local browser, add
 | `artifact_manager/original_comments.py` | The original docs viewer's API (`/api/comments`, `/api/items`, `/api/leases`) on the SQLite store |
 | `artifact_manager/storage.py`, `catalog.py`, `server.py` | SQLite store; template discovery and validation; HTTP dispatch |
 | `artifact_manager/agent.py`, `guide.md` | The `watch`, `comment` and `guide` commands for agents |
-| `artifact_manager/templates/` | Bundled templates: `confluence-doc`, `artifact-template-1`, `pr-review` |
+| `artifact_manager/templates/` | Bundled templates: `confluence-doc`, `artifact-template-1`, `pr-review`, `github-diff` |
+| `artifact_manager/local_diff.py`, `web/diff-*.js`, `web/diff-syntax.css` | The GitHub diff template: the working tree's changes, served read-only |
 | `artifact_manager/web/original/` | The original viewer's shared files (`confluence.js`, `confluence.css`, …) |
 | `artifact_manager/web/template-nav.js` | The overlay page list |
 | `docs/` | [Template authoring](docs/templates.md) and [implementation notes](docs/implementation.md) |
@@ -41,6 +42,8 @@ Browser tests use Playwright with Chromium (set `PLAYWRIGHT_CHROMIUM_PATH` if it
 ```sh
 python tests/pr_review_page.py                  # PR review template
 python tests/template_defaults.py               # page list overlay, comments added to any template
+python tests/github_diff_page.py                # GitHub diff template
+python tests/diff_comments_page.py              # line comments on the GitHub diff template
 python tests/native_page.py                     # Confluence doc vs the original (needs research/)
 python tests/artifact_template_1_page.py        # artifact-template-1 vs the original (needs research/)
 ```

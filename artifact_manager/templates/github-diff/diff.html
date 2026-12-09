@@ -1,0 +1,1088 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Files changed · Local diff</title>
+<link rel="stylesheet" href="/diff-syntax.css">
+<script src="/diff-syntax.js"></script>
+<script defer src="/diff-sidebar.js"></script>
+<style>
+:root{color-scheme:light;--ink:#1f2328;--muted:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--blue:#0969da;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+*{box-sizing:border-box}body{margin:0;background:white}main{max-width:1600px;margin:auto;padding:24px clamp(12px,3vw,48px)}header,.tools,.heading,summary.file,.counts{display:flex;align-items:center;gap:10px}.eyebrow,.subtle,.status{color:var(--muted)}.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.08em;font-weight:600}.heading{flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:14px}h1{margin:0;font-size:26px;font-weight:600}h2{font-size:14px;margin:0}button,input{color:inherit;font:inherit;border:1px solid var(--line);border-radius:6px;padding:5px 12px;background:white}button,summary{cursor:pointer}button{font-weight:500;background:var(--soft)}button:hover,summary:hover,nav a:hover{background:#eff2f5}button:disabled{cursor:wait;color:var(--muted)}:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.branch,.badge{background:#eff2f5;border-radius:20px;padding:1px 8px;font-size:12px}.branch{overflow-wrap:anywhere;font-family:monospace}.tools{justify-content:space-between;flex-wrap:wrap;padding:16px 0}.counts{flex-wrap:wrap}.plus{color:#116329}.minus{color:#a40e26}.switch{display:inline-flex}.switch button{border-radius:0}.switch button:first-child{border-radius:6px 0 0 6px}.switch button:last-child{border-radius:0 6px 6px 0;margin-left:-1px}.switch button[aria-pressed=true]{background:#ddf4ff;color:#0550ae;border-color:#54aeff;z-index:1}
+.layout{display:grid;grid-template-columns:minmax(190px,24%) minmax(0,1fr);gap:20px;align-items:start}aside,.card,.notice{border:1px solid var(--line);border-radius:6px}aside{padding:12px;position:sticky;top:12px}aside input{width:100%;margin:8px 0}nav{overflow:auto;max-height:65vh}nav ul{list-style:none;padding:0;margin:0}nav ul ul{padding-left:14px;border-left:1px solid var(--line);margin-left:5px}nav summary,nav a{padding:3px;border-radius:4px}nav a{display:block;color:inherit;text-decoration:none}nav summary,nav a,.name{overflow-wrap:anywhere}.card{margin-bottom:12px;scroll-margin:12px}.file{padding:10px 14px;background:var(--soft);border-radius:6px;list-style:none}.file::-webkit-details-marker{display:none}.file::before{content:'▸';color:var(--muted)}.card[open]>.file::before{content:'▾'}.card[open]>.file{border-radius:6px 6px 0 0;border-bottom:1px solid var(--line)}.name{font:600 13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}.status{font-size:12px}.file .counts{margin-left:auto;flex-wrap:nowrap;font-size:12px}.notice,.note{padding:12px;color:var(--muted)}.notice{background:var(--soft);margin:0 0 12px}.scroll{overflow:auto;border-radius:0 0 6px 6px}.code{width:100%;border-collapse:collapse;font:12px/20px ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:4}.code td{vertical-align:top;padding:0 8px}.num{width:1%;min-width:3em;text-align:right;color:var(--muted);background:#f6f8fa;user-select:none}.src{white-space:pre}.add{background:#e6ffec}.del{background:#ffebe9}.add.num{background:#ccffd8}.del.num{background:#ffd7d5}.meta{background:#ddf4ff;color:#34495e;white-space:pre-wrap;overflow-wrap:anywhere}.blank{background:var(--soft)}.split .src{width:49%}th{font-weight:500;color:var(--muted);background:var(--soft)}.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(max-width:720px){main{padding:12px}.layout{grid-template-columns:minmax(0,1fr);gap:12px}aside{position:static}nav{max-height:24vh}.file{flex-wrap:wrap;padding:8px}.heading{gap:4px}.tools{gap:6px}}
+.code > thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}.file{min-height:44px}.name{font-size:12px}.diffstat{display:inline-flex;gap:1px}.diffstat i{width:8px;height:8px;background:#d1d9e0}.diffstat .added{background:#1a7f37}.diffstat .removed{background:#cf222e}.file .counts{gap:4px}.code{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}.num{min-width:40px}.meta{color:#59636e}.tools{border-bottom:1px solid var(--line);margin-bottom:16px}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#f0f6fc;--muted:#9198a1;--line:#3d444d;--soft:#151b23;--blue:#4493f8}body,input{background:#0d1117}.branch,.badge,button:hover,summary:hover,nav a:hover{background:#212830}.switch button[aria-pressed=true]{background:#121d2f;color:#79c0ff}.plus{color:#3fb950}.minus{color:#f85149}.num{background:#0d1117}.add{background:#12261e}.del{background:#2d171c}.add.num{background:#17482a}.del.num{background:#542026}.meta{background:#172a46;color:#9198a1}}
+/* Resolved diffBlob tokens from github.githubassets.com/assets/{light-cd3e72af5b5a0f65,dark-c5bda6dd9e5905d5}.css. */
+:root{--add-line:#dafbe1;--add-num:#aceebb;--del-line:#ffebe9;--del-num:#ffcecb;--hunk:#ddf4ff;--selected:#eaf1fb}
+@media(prefers-color-scheme:dark){:root{--add-line:#2ea04326;--add-num:#3fb9504d;--del-line:#f851491a;--del-num:#f851494d;--hunk:#388bfd1a;--selected:#19293e}}
+html{scrollbar-gutter:stable}#cards,.scroll{min-width:0}.scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.card{overflow-anchor:none;scroll-margin-top:0}.card>.file{position:sticky;top:0;z-index:2}.file .name{min-width:0}.code .num{background:transparent}.code .add{background:var(--add-line)}.code .del{background:var(--del-line)}.code .add.num{background:var(--add-num);color:var(--ink)}.code .del.num{background:var(--del-num);color:var(--ink)}.code .meta{background:var(--hunk);color:var(--muted)}.code .blank{background:var(--soft)}
+aside{min-width:0;display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}nav{max-height:none;min-height:0;overscroll-behavior:contain;padding:3px}nav ul ul{margin-left:10px;padding-left:8px}nav summary,nav a{display:flex;align-items:center;gap:6px;min-height:28px;padding:2px 6px}nav summary{list-style:none}nav summary::-webkit-details-marker{display:none}nav summary::before{content:'';width:6px;height:6px;flex:none;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}nav details[open]>summary::before{transform:rotate(45deg)}nav a{padding-left:18px}nav a[aria-current=location]{background:var(--selected);box-shadow:inset 3px 0 var(--blue);font-weight:600}nav svg{width:16px;height:16px;flex:none;color:var(--muted)}nav summary svg{color:var(--blue)}nav .tree-status{margin-left:auto}nav .added,nav .untracked{color:#1a7f37}nav .deleted{color:#cf222e}nav .renamed{color:var(--blue)}
+@media(prefers-color-scheme:dark){nav .added,nav .untracked{color:#3fb950}nav .deleted{color:#f85149}}
+@media(max-width:720px){nav{max-height:24vh}.file{gap:6px}}
+.viewed-control{display:inline-flex;align-items:center;gap:6px;flex:none;padding:3px 8px;font-size:12px;border:1px solid var(--line);border-radius:6px;cursor:pointer}.viewed-control:has(:checked){background:var(--selected);border-color:var(--blue)}.viewed-control input{margin:0;accent-color:var(--blue)}.context-tools{display:flex;gap:8px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--line);font-size:12px}.context-tools button{font-size:12px;color:var(--blue);padding:3px 8px}
+#tree-toggle{display:inline-grid;place-items:center;width:32px;height:32px;padding:0}#stats{margin-right:auto}.tools{gap:8px}.layout{grid-template-columns:var(--tree-width,280px) minmax(0,1fr)}.layout.tree-closed,.layout.tree-closed #cards{grid-template-columns:minmax(0,1fr)}#file-sidebar[hidden]{display:none}#tree-resize{position:absolute;inset-block:0;right:-12px;width:12px;cursor:col-resize;touch-action:none;z-index:4}#tree-resize:is(:hover,:focus-visible)::after,body.resizing #tree-resize::after{content:'';position:absolute;inset:0 5px;background:var(--blue);border-radius:1px}body.resizing{cursor:col-resize;user-select:none}@media(max-width:720px){.layout{grid-template-columns:minmax(0,1fr)}#tree-resize{display:none}}
+.code .hunk-gutter,.code .hunk-label{background:var(--hunk);color:var(--muted)}.code .hunk-gutter{width:1%;padding:0;text-align:center;white-space:nowrap}.hunk-gutter button{background:transparent;border:0;color:var(--blue);font-weight:bold;padding:3px 6px}.hunk-gutter button:hover,.hunk-gutter button:focus-visible{background:var(--blue);color:white}
+
+/* GitHub's diff table, file header and hunk expanders: values computed from github.com (light and dark). */
+.card{border-color:var(--line)}.card>.file{display:flex;align-items:center;gap:8px;height:41px;min-height:0;padding:4px 8px;font-size:14px;background:var(--soft);cursor:default}
+.file::before,.card[open]>.file::before{content:none}
+.header-icon{display:inline-grid;place-items:center;width:22px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
+.header-icon:hover{color:var(--blue);background:transparent}.header-icon.copied{color:#1a7f37}
+.chevron .octicon-chevron-right{display:none}.card:not([open]) .chevron .octicon-chevron-down{display:none}.card:not([open]) .chevron .octicon-chevron-right{display:inline}
+.file .counts{margin-left:0;gap:6px;font:12px/1 ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;color:var(--ink)}
+.diffstat{gap:1px}.diffstat i{width:8px;height:8px;background:rgba(129,139,152,.12)}.diffstat .added{background:#1f883d}.diffstat .removed{background:#cf222e}
+.file .name{font:12px/1.5 ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;color:var(--ink)}
+.file .spacer{flex:1}
+.code{font:12px/20px ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+.code td{padding:0 10px}
+.code td.num{width:50px;min-width:50px;padding:0 10px;text-align:right;color:var(--muted);font-size:12px;cursor:pointer}
+.code td.num.add,.code td.num.del{color:var(--ink)}
+.code td.src{padding-left:10px;padding-right:10px;color:var(--ink)}
+.code td.src[data-marker]::before{content:attr(data-marker);display:inline-block;width:8px;padding-right:8px;user-select:none}
+.code tr.hunk td{padding-top:4px;padding-bottom:4px;line-height:20px}
+.code td.hunk-gutter{width:100px;padding:0;background:#b6e3ff;color:var(--muted);text-align:center;vertical-align:middle}
+.code td.hunk-code{background:#ddf4ff;color:var(--muted);padding-left:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.hunk-gutter{display:table-cell}.hunk-gutter .expander{display:flex;align-items:center;justify-content:center;width:100%;height:16px;padding:0;border:0;border-radius:0;background:transparent;color:var(--muted);cursor:pointer}
+.hunk-gutter .expander:only-child{height:28px}
+.hunk-gutter .expander:hover,.hunk-gutter .expander:focus-visible{background:var(--blue);color:#fff}
+.code td.no-newline{color:var(--muted)}
+@media(prefers-color-scheme:dark){.code td.hunk-gutter{background:#0c2d6b}.code td.hunk-code{background:rgba(56,139,253,.1)}.diffstat i{background:rgba(101,108,118,.2)}.diffstat .added{background:#238636}.diffstat .removed{background:#da3633}.header-icon.copied{color:#3fb950}}
+
+/* GitHub's file tree (Primer TreeView): values computed from github.com, light and dark. */
+#file-sidebar{border:0;border-radius:0;padding:0 8px 0 0}
+.tree-filter{position:relative;margin:0 0 8px 8px}
+.tree-filter svg{position:absolute;left:8px;top:8px;color:var(--muted);pointer-events:none}
+.tree-filter input{width:100%;height:32px;margin:0;padding:0 12px 0 32px;font-size:14px;border:1px solid var(--line);border-radius:6px;background:var(--canvas)}
+#tree{padding:0 0 0 8px;font-size:14px;line-height:21px}
+#tree ul{list-style:none;margin:0;padding:0;border:0}
+#tree ul ul{margin:0;padding:0;border:0}
+#tree .tree-item{display:block;padding:0;border-radius:6px;color:var(--ink);text-decoration:none;cursor:pointer;list-style:none;background:none;box-shadow:none;font-weight:400;min-height:0}
+#tree summary.tree-item::-webkit-details-marker{display:none}
+#tree summary.tree-item::before,#tree details[open]>summary.tree-item::before{content:none}
+#tree .tree-row{position:relative;display:flex;align-items:center;gap:8px;height:32px;padding:0 8px 0 calc(8px + (var(--level) - 1) * 8px);border-radius:6px}
+#tree .tree-item:hover .tree-row{background:rgba(129,139,152,.1)}
+#tree .tree-item[aria-current] .tree-row{background:rgba(129,139,152,.15)}
+#tree .tree-item[aria-current] .tree-row::after{content:'';position:absolute;left:-8px;top:4px;width:4px;height:24px;border-radius:6px;background:#0969da}
+#tree .tree-toggle{display:flex;align-items:center;justify-content:center;flex:none;width:16px;height:32px;color:var(--muted)}
+#tree .tree-visual{display:flex;flex:none;color:var(--muted)}
+#tree .tree-visual.folder{color:#54aeff}
+#tree .tree-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tree .tree-status{display:flex;flex:none;margin-left:auto}
+#tree .tree-status.added,#tree .tree-status.untracked{color:#1a7f37}
+#tree .tree-status.modified{color:#9a6700}
+#tree .tree-status.deleted{color:#d1242f}
+#tree .tree-status.renamed{color:var(--muted)}
+#tree details:not([open])>summary .octicon-chevron-down,#tree details[open]>summary .octicon-chevron-right{display:none}
+#tree details:not([open])>summary .octicon-file-directory-open-fill,#tree details[open]>summary .octicon-file-directory-fill{display:none}
+#tree svg,#tree summary svg{width:auto;height:auto;color:inherit}
+#tree-toggle .when-closed,#tree-toggle[aria-expanded=false] .when-open{display:none}
+#tree-toggle[aria-expanded=false] .when-closed{display:inline}
+:root{--canvas:#fff}
+@media(prefers-color-scheme:dark){:root{--canvas:#0d1117}
+#tree .tree-item:hover .tree-row{background:rgba(101,108,118,.2)}
+#tree .tree-item[aria-current] .tree-row{background:rgba(101,108,118,.2)}
+#tree .tree-item[aria-current] .tree-row::after{background:#4493f8}
+#tree .tree-visual.folder{color:#9198a1}
+#tree .tree-status.added,#tree .tree-status.untracked{color:#3fb950}
+#tree .tree-status.modified{color:#d29922}
+#tree .tree-status.deleted{color:#f85149}}
+
+/* Finishing: split view halves with wrapping, empty split cells, GitHub's branch label. */
+.code col.col-num{width:50px}
+.code.split{table-layout:fixed}
+.code.split td.src{white-space:pre-wrap;overflow-wrap:anywhere}
+.code td.blank{background:var(--soft)}
+.branch{font:12px/18px ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;color:#0969da;background:#ddf4ff;border-radius:6px;padding:0 5px}
+@media(prefers-color-scheme:dark){.branch{color:#4493f8;background:rgba(56,139,253,.15)}}
+
+/* Line comments: GitHub's pull request review comments. Values measured from github.com's own
+   stylesheets (signed-in markup rendered with them), light and dark. */
+.code td.src{position:relative}
+.add-line-comment{position:absolute;left:-22px;top:-1px;z-index:5;display:none;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:#0969da;color:#fff;cursor:pointer;box-shadow:0 1px 1px 0 rgba(37,41,46,.1),0 3px 6px 0 rgba(37,41,46,.12);transform:scale(.8);transition:transform .1s ease-in-out}
+.code tr:hover > td.src > .add-line-comment,.add-line-comment:focus-visible{display:grid}
+.add-line-comment:hover,.add-line-comment:focus{transform:scale(1);background:#0969da;color:#fff}
+.add-line-comment svg{width:16px;height:16px}
+tr.thread-row > td,tr.new-comment-row > td{padding:8px;background:transparent;border-top:1px solid var(--line);border-bottom:1px solid var(--line);white-space:normal;color:var(--ink);font:14px/21px -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
+.thread-wrap{max-width:780px}
+.review-thread{border:1px solid var(--line);border-radius:6px;background:var(--canvas)}
+.rt-head{display:flex;align-items:center;gap:8px;padding:8px;background:var(--soft);border-radius:6px 6px 0 0}
+.review-thread:not(:has(.rc-list)) .rt-head{border-radius:5px}
+.rt-chevron{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
+.rt-chevron:hover,.rt-chevron:focus-visible{background:rgba(129,139,152,.15)}
+.rt-head-text{flex:1}
+.Label{display:inline-block;padding:0 6px;font-size:12px;font-weight:500;line-height:18px;color:var(--muted);border:1px solid var(--line);border-radius:2em;white-space:nowrap}
+.review-comment{position:relative;padding:8px 16px;color:var(--ink)}
+.rc-list > .review-comment:first-child{padding-top:16px}
+.rc-list > .review-comment:last-child{padding-bottom:16px}
+/* The line joining the avatars down the thread. */
+.rc-list > .review-comment::after{content:'';position:absolute;z-index:0;top:31px;left:23px;width:3px;height:100%;background:var(--soft)}
+.rc-list > .review-comment:first-child::after{top:39px}
+.rc-list > .review-comment:last-child::after,.rc-list > .review-comment:has(+ .working)::after{display:none}
+.rc-head{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-left:-4px;padding:8px 0;font-size:14px;line-height:21px}
+.rc-who{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}
+.rc-side{display:flex;align-items:center;gap:4px;flex:none;padding-left:16px}
+.rc-author{font-weight:600;color:var(--ink)}
+.rc-time{color:var(--muted);font-size:14px}
+.avatar{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;margin-right:4px;border-radius:50%;color:#fff;box-shadow:0 0 0 1px rgba(31,35,40,.15);font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.avatar.agent{background:#59636e}.avatar.claude{background:#d97757}.avatar.openai{background:#10a37f}
+.rc-menu{position:relative}
+.rc-dots{display:grid;place-items:center;width:24px;height:21px;padding:0 4px;color:var(--muted);list-style:none;cursor:pointer;border-radius:6px}
+.rc-dots::-webkit-details-marker{display:none}.rc-dots:hover{color:var(--blue)}
+.rc-menu-list{position:absolute;right:-5px;top:25px;z-index:20;min-width:160px;padding:4px 0;background:var(--canvas);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(140,149,159,.2)}
+.rc-menu-item{display:block;width:100%;padding:4px 16px;text-align:left;font-size:14px;font-weight:400;border:0;border-radius:0;background:none;color:var(--ink);cursor:pointer}
+.rc-menu-item:hover{background:var(--blue);color:#fff}
+.rc-body{margin-left:32px;padding-top:4px;color:var(--ink);font-size:14px;line-height:21px}
+.markdown-body p{margin:0 0 16px}.markdown-body>:last-child{margin-bottom:0}
+.markdown-body code{padding:.2em .4em;font:85%/1.45 ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;background:rgba(129,139,152,.12);border-radius:6px}
+.markdown-body pre{margin:0 0 16px;padding:16px;overflow:auto;background:var(--soft);border-radius:6px;font-size:85%;line-height:1.45}.markdown-body pre code{padding:0;background:none;font-size:100%}
+.markdown-body ul{margin:0 0 16px;padding-left:2em}.markdown-body a{color:var(--blue)}
+.working{position:relative;z-index:1;display:flex;align-items:center;gap:8px;padding:0 16px 16px 12px;color:var(--muted);font-size:14px}
+.working .dots::after{content:'…';animation:dots 1.2s steps(4,end) infinite;display:inline-block;width:1.2em;overflow:hidden;vertical-align:bottom}
+@keyframes dots{0%{width:0}100%{width:1.2em}}
+/* Reply area (GitHub .review-thread-reply) and the Reply... field (.review-thread-reply-button.form-control). */
+.rc-foot{padding:8px 16px;background:var(--soft);border-top:1px solid var(--line)}
+.rc-foot.replying{padding:0;background:var(--canvas)}
+.rc-foot-row{display:flex;align-items:center}
+.rc-foot-row .avatar{margin-right:0}
+.reply-fake{display:block;flex:1;min-height:28px;margin-left:8px;padding:4px 8px;text-align:left;font-size:14px;font-weight:400;line-height:20px;color:var(--muted);background:var(--canvas);border:1px solid var(--line);border-radius:6px;box-shadow:inset 0 1px 0 0 rgba(31,35,40,.04);cursor:text}
+.reply-fake:hover{background:var(--canvas)}
+.rc-resolve{padding:8px 16px;background:var(--soft);border-top:1px solid var(--line);border-radius:0 0 5px 5px}
+.review-thread.resolved .rc-resolve,.review-thread .rc-resolve{display:flex}
+/* Buttons (Primer .btn, .btn-sm, .btn-primary). */
+.btn{height:32px;padding:5px 16px;font-size:14px;font-weight:500;line-height:20px;color:#25292e;background:#f6f8fa;border:1px solid #d1d9e0;border-radius:6px;cursor:pointer}
+.btn:hover{background:#eff2f5}
+.btn.btn-sm{height:28px;padding:3px 12px;font-size:12px;line-height:20px}
+.btn-primary{color:#fff;background:#1f883d;border-color:rgba(31,35,40,.15)}.btn-primary:hover{background:#1c8139}
+.btn-primary:disabled{color:rgba(255,255,255,.8);background:#95d8a6;border-color:rgba(31,35,40,.15);cursor:not-allowed}
+.btn-link{padding:0;border:0;background:none;color:var(--blue);font-size:12px;cursor:pointer}.btn-link:hover{text-decoration:underline;background:none}
+/* The new-comment form (GitHub .inline-comment-form + .previewable-comment-form). */
+.comment-form{background:var(--canvas)}
+.comment-form.new-comment{border:1px solid #dfe2e5;border-radius:6px}
+.cf-tabs{display:flex;padding:8px 8px 0;margin-bottom:8px;background:var(--soft);border-bottom:1px solid var(--line);border-radius:6px 6px 0 0}
+.rc-foot .cf-tabs{border-radius:0}
+.cf-tab{height:40px;margin-bottom:-1px;padding:8px 16px;font-size:14px;font-weight:400;line-height:23px;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:6px 6px 0 0;cursor:pointer}
+.cf-tab:hover{color:var(--ink);background:transparent}
+.cf-tab.selected{color:var(--ink);background:var(--canvas);border-color:var(--line);border-bottom-color:var(--canvas)}
+.cf-write{margin:0 8px 8px}
+.comment-form textarea{display:block;width:100%;min-height:100px;max-height:500px;height:100px;padding:8px;font:14px/21px -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--canvas);border:1px solid var(--line);border-radius:6px;box-shadow:inset 0 1px 0 0 rgba(31,35,40,.04);resize:vertical}
+.comment-form textarea:focus{border-color:#0969da;outline:none;box-shadow:inset 0 0 0 1px #0969da}
+.cf-preview{min-height:100px;padding:8px;border-bottom:1px solid var(--line)}
+.cf-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;padding:0 8px 8px}
+.cf-hint{margin-right:auto;font-size:12px;color:#d1242f}
+.detached-threads{padding:8px;border-bottom:1px solid var(--line)}
+.detached-threads .detached + .detached{margin-top:16px}
+.detached-label{display:flex;align-items:center;gap:8px;padding:0 0 4px;font:12px ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;color:var(--muted)}
+.outdated-label{padding:0 6px;border:1px solid var(--line);border-radius:2em;font:500 12px/18px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.comment-count[hidden]{display:none}
+.comment-count{display:inline-flex;align-items:center;gap:4px;margin-right:8px;font-size:12px;color:var(--muted)}
+.muted{color:var(--muted)}
+@media(prefers-color-scheme:dark){
+.add-line-comment,.add-line-comment:hover,.add-line-comment:focus{background:#1f6feb;box-shadow:0 1px 1px 0 rgba(1,4,9,.4),0 3px 6px 0 rgba(1,4,9,.8)}
+.avatar{box-shadow:0 0 0 1px rgba(255,255,255,.15)}
+.markdown-body code{background:rgba(101,108,118,.2)}
+.rc-menu-list{box-shadow:0 8px 24px #010409}
+.reply-fake,.comment-form textarea{box-shadow:inset 0 1px 0 0 rgba(1,4,9,.24)}
+.comment-form textarea:focus{border-color:#1f6feb;box-shadow:inset 0 0 0 1px #1f6feb}
+.btn{color:#f0f6fc;background:#212830;border-color:#3d444d}.btn:hover{background:#262c36}
+.btn-primary{background:#238636;border-color:rgba(255,255,255,.15)}.btn-primary:hover{background:#29903b}
+.btn-primary:disabled{color:rgba(255,255,255,.5);background:#105823}
+.cf-hint{color:#f85149}}
+
+.code td.num{cursor:pointer;user-select:none}
+.cf-lines,.rt-lines{padding:0 0 8px;font-size:12px;color:var(--muted)}
+.rt-lines{padding:8px 16px 0}
+/* Markdown (GitHub's markdown-body: github-markdown-css 5.8.1, from github.com, MIT). */
+.markdown-body{font-size:14px;line-height:1.5;overflow-wrap:break-word}
+.markdown-body>:first-child{margin-top:0!important}
+.markdown-body p,.markdown-body blockquote,.markdown-body ul,.markdown-body ol,.markdown-body table,.markdown-body pre,.markdown-body .suggested-change{margin-top:0;margin-bottom:16px}
+.markdown-body h1,.markdown-body h2,.markdown-body h3,.markdown-body h4,.markdown-body h5,.markdown-body h6{margin-top:24px;margin-bottom:16px;font-weight:600;line-height:1.25}
+.markdown-body h1{padding-bottom:.3em;font-size:2em;border-bottom:1px solid var(--md-border-muted)}
+.markdown-body h2{padding-bottom:.3em;font-size:1.5em;border-bottom:1px solid var(--md-border-muted)}
+.markdown-body h3{font-size:1.25em}.markdown-body h4{font-size:1em}.markdown-body h5{font-size:.875em}.markdown-body h6{font-size:.85em;color:var(--muted)}
+.markdown-body h1 code,.markdown-body h2 code,.markdown-body h3 code,.markdown-body h4 code{padding:0 .2em;font-size:inherit}
+.markdown-body a{color:var(--blue);text-decoration:none}.markdown-body a:hover{text-decoration:underline}
+.markdown-body blockquote{margin-left:0;margin-right:0;padding:0 1em;color:var(--muted);border-left:.25em solid var(--line)}
+.markdown-body blockquote>:last-child{margin-bottom:0}
+.markdown-body ul,.markdown-body ol{padding-left:2em}
+.markdown-body ul ul,.markdown-body ul ol,.markdown-body ol ol,.markdown-body ol ul{margin-top:0;margin-bottom:0}
+.markdown-body ol ol,.markdown-body ul ol{list-style-type:lower-roman}
+.markdown-body ul ul ol,.markdown-body ul ol ol,.markdown-body ol ul ol,.markdown-body ol ol ol{list-style-type:lower-alpha}
+.markdown-body li+li{margin-top:.25em}.markdown-body li>p{margin-top:16px}
+.markdown-body .contains-task-list{padding-left:2em}.markdown-body .task-list-item{list-style-type:none}
+.markdown-body .task-list-item-checkbox{margin:0 .2em .25em -1.4em;vertical-align:middle}
+.markdown-body hr{box-sizing:content-box;height:.25em;margin:24px 0;padding:0;overflow:hidden;background:var(--line);border:0}
+.markdown-body table{display:block;width:max-content;max-width:100%;overflow:auto;border-spacing:0;border-collapse:collapse;font-variant:tabular-nums}
+.markdown-body table th{font-weight:600}
+.markdown-body table th,.markdown-body table td{padding:6px 13px;border:1px solid var(--line)}
+.markdown-body table tr{background:var(--canvas);border-top:1px solid var(--md-border-muted)}
+.markdown-body table tr:nth-child(2n){background:var(--soft)}
+.markdown-body img{max-width:100%;box-sizing:content-box}
+.markdown-body del code{text-decoration:inherit}
+.markdown-body code{padding:.2em .4em;margin:0;font:85%/1.45 ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;white-space:break-spaces;background:var(--md-code-bg);border-radius:6px}
+.markdown-body pre{padding:16px;overflow:auto;font:85%/1.45 ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;color:var(--ink);background:var(--soft);border-radius:6px;word-wrap:normal}
+.markdown-body pre>code{padding:0;margin:0;font-size:100%;white-space:pre;word-break:normal;background:transparent;border:0}
+/* ```suggestion blocks (GitHub's "Suggested change"). */
+.suggested-change{border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.sg-head{padding:8px 16px;font-size:12px;font-weight:600;color:var(--muted);background:var(--soft);border-bottom:1px solid var(--line)}
+.sg-table{display:table!important;width:100%!important;margin:0!important;border-collapse:collapse;font:12px/20px ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+.sg-table tr{border:0!important}.sg-table td{padding:0 8px!important;border:0!important;white-space:pre-wrap}
+.sg-table tr.del{background:var(--del-line)!important}.sg-table tr.add{background:var(--add-line)!important}
+.sg-marker{width:1%;color:var(--ink);user-select:none}
+:root{--md-border-muted:#d1d9e0b3;--md-code-bg:#818b981f}
+@media(prefers-color-scheme:dark){
+:root{--md-border-muted:#3d444db3;--md-code-bg:#656c7633}
+}
+
+/* GitHub's current (signed-in) review composer and line selection. Measured from github.com
+   (the user's 125% screenshot, divided by 1.25) and Primer's component sizes; light and dark. */
+.code td.selected-line,.code td.selected-line.add,.code td.selected-line.del,.code td.selected-line.ctx,.code td.selected-line.blank{background-color:#fff8c5}
+.code td.selected-line::after{content:none}
+/* The 2px blue line at the left of the selected code (drawn as a background, so the +/- marker stays). */
+.code td.src.selected-line{background-image:linear-gradient(#0969da,#0969da);background-size:2px 100%;background-repeat:no-repeat}
+tr.new-comment-row > td{padding:0;border:0;background:transparent;white-space:normal}
+tr.new-comment-row > td.composer-cell{padding:8px 8px 8px 10px;font:14px/20px -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;color:var(--ink)}
+.composer{position:relative;z-index:3;display:flex;align-items:flex-start;gap:6px}
+.composer-card{flex:1;min-width:0;max-width:780px;padding:8px;background:var(--canvas);border:1px solid var(--line);border-radius:6px}
+.composer-head{display:flex;align-items:center;gap:8px;padding:0 4px 8px;font-size:14px;line-height:20px}
+.composer-head .avatar{margin-right:0}
+.composer-side{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;color:var(--muted);background:var(--canvas);border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.composer-side:hover{background:var(--soft);color:var(--ink)}
+.md-editor{border:1px solid var(--line);border-radius:6px;background:var(--canvas)}
+.md-head{display:flex;align-items:stretch;justify-content:space-between;height:38px;background:var(--soft);border-bottom:1px solid var(--line);border-radius:6px 6px 0 0}
+.md-tabs{display:flex;align-items:stretch;flex:none}
+.md-tab{flex:none;white-space:nowrap;height:38px;margin:0 0 -1px;padding:0 16px;font-size:14px;font-weight:400;line-height:20px;color:var(--muted);background:transparent;border:0;border-right:1px solid transparent;border-radius:0;cursor:pointer}
+.md-tab:first-child{border-top-left-radius:6px}
+.md-tab:hover{color:var(--ink);background:transparent}
+.md-tab.selected{color:var(--ink);background:var(--canvas);border-right-color:var(--line);border-left-color:var(--line)}
+.md-tab.selected + .md-tab.selected,.md-tab + .md-tab.selected{border-left:1px solid var(--line)}
+.md-toolbar{display:flex;align-items:center;gap:4px;padding:0 4px;min-width:0;overflow:hidden}
+.md-toolbar[hidden]{display:none}
+.md-tool{display:grid;place-items:center;width:28px;height:28px;padding:0;color:var(--muted);background:transparent;border:0;border-radius:6px;cursor:pointer;list-style:none}
+.md-tool::-webkit-details-marker{display:none}
+.md-tool:hover{color:var(--ink);background:rgba(129,139,152,.15)}
+.md-menu{position:relative}
+.md-menu-list{position:absolute;right:0;top:32px;z-index:30;min-width:180px;padding:8px 0;background:var(--canvas);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(140,149,159,.2)}
+.md-menu-item{display:block;width:100%;padding:6px 16px;text-align:left;font-size:14px;font-weight:400;color:var(--ink);background:none;border:0;border-radius:0;cursor:pointer}
+.md-menu-item:hover:not(:disabled){background:rgba(129,139,152,.15)}
+.md-menu-item:disabled{color:var(--muted);cursor:default}
+.md-body{padding:8px 8px 0}
+.md-input{display:block;width:100%;min-height:120px;height:120px;padding:8px 12px;font:14px/20px -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--canvas);border:1px solid var(--line);border-radius:6px;resize:vertical}
+.md-input:focus{border-color:#0969da;outline:none;box-shadow:inset 0 0 0 1px #0969da}
+.md-preview{min-height:120px;padding:8px 4px}
+.md-foot{display:flex;align-items:center;gap:8px;padding:8px 8px 8px;font-size:12px;line-height:18px;color:var(--muted)}
+.md-files{display:flex;align-items:center;gap:4px}.md-files svg{color:var(--muted)}
+.md-error{margin-left:auto;color:#d1242f}
+.md-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.md-actions .btn{display:inline-flex;align-items:center;gap:8px}
+.md-actions .btn svg{color:var(--muted)}.md-actions .btn-primary svg{color:#fff}
+.btn:disabled{color:#818b98;background:#eff2f5;border-color:#d1d9e0;cursor:not-allowed}
+.btn:disabled svg{color:#818b98}
+.btn-primary:disabled{color:#fff;background:#95d8a6;border-color:rgba(31,35,40,.15)}
+.btn-primary:disabled svg{color:#fff}
+.rc-foot.replying{padding:8px 16px;background:var(--canvas)}
+@media(prefers-color-scheme:dark){
+.code td.selected-line,.code td.selected-line.add,.code td.selected-line.del,.code td.selected-line.ctx,.code td.selected-line.blank{background-color:#2b2111}
+.code td.src.selected-line{background-image:linear-gradient(#1f6feb,#1f6feb)}
+.md-input:focus{border-color:#1f6feb;box-shadow:inset 0 0 0 1px #1f6feb}
+.md-menu-list{box-shadow:0 8px 24px #010409}
+.btn:disabled,.btn:disabled svg{color:#656c76}.btn:disabled{background:#212830;border-color:#3d444d}
+.btn-primary:disabled{color:rgba(255,255,255,.5);background:#105823;border-color:rgba(255,255,255,.15)}
+.btn-primary:disabled svg{color:rgba(255,255,255,.5)}
+.md-error{color:#f85149}}
+#targets-slot{display:inline-flex}#targets-slot am-template-nav{--bg:#f6f8fa;--side:#eff2f5;--border:#d1d9e0;--subtle:#59636e;--text:#1f2328}@media(prefers-color-scheme:dark){#targets-slot am-template-nav{--bg:#212830;--side:#262c36;--border:#3d444d;--subtle:#9198a1;--text:#f0f6fc}}#targets-slot:empty{display:none}
+</style>
+</head>
+<body><main>
+<header><div><div class="eyebrow" id="eyebrow">Local diff</div><div class="heading"><span id="targets-slot"></span><h1>Files changed</h1><span id="branch" class="branch" hidden></span></div></div><button type="button" id="refresh">Refresh</button></header>
+<div class="tools"><button type="button" id="tree-toggle" aria-controls="file-sidebar" aria-expanded="true" aria-label="Hide file tree" title="Hide file tree"><svg class="octicon octicon-sidebar-collapse when-open" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M6.823 7.823a.25.25 0 0 1 0 .354l-2.396 2.396A.25.25 0 0 1 4 10.396V5.604a.25.25 0 0 1 .427-.177Z"></path><path d="M1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25V1.75C0 .784.784 0 1.75 0ZM1.5 1.75v12.5c0 .138.112.25.25.25H9.5v-13H1.75a.25.25 0 0 0-.25.25ZM11 14.5h3.25a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25H11Z"></path></svg><svg class="octicon octicon-sidebar-expand when-closed" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="m4.177 7.823 2.396-2.396A.25.25 0 0 1 7 5.604v4.792a.25.25 0 0 1-.427.177L4.177 8.177a.25.25 0 0 1 0-.354Z"></path><path d="M0 1.75C0 .784.784 0 1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25H9.5v-13Zm12.5 13a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25H11v13Z"></path></svg></button><div class="counts" id="stats"></div><div class="switch" role="group" aria-label="Diff view"><button id="unified" aria-pressed="true">Unified</button><button id="split" aria-pressed="false">Split</button></div></div>
+<div role="status" id="announcement" class="sr"></div><p class="notice" id="notice" hidden></p>
+<div class="layout"><aside id="file-sidebar"><div id="tree-resize" role="separator" aria-label="Resize file tree" aria-orientation="vertical" aria-controls="file-sidebar" tabindex="0" title="Drag or use arrow keys to resize; double-click to reset"></div><h2 class="sr">File tree</h2><label class="sr" for="filter">Filter files</label><div class="tree-filter"><svg class="octicon octicon-search " viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"></path></svg><input type="search" id="filter" placeholder="Filter files…" autocomplete="off"></div><nav aria-label="Changed files" id="tree"></nav></aside><section aria-label="File diffs" id="cards"></section></div>
+</main><script src="/template-nav.js" data-template="github-diff" data-page="local" data-diff-targets data-mount="#targets-slot"></script><script>
+'use strict';
+const $ = id => document.getElementById(id);
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+// Only count content inside unified hunks; file headers may also start with +++ or ---.
+function parsePatch(patch) {
+  const rows = []; let old = 0, next = 0, left = 0, right = 0, adds = 0, dels = 0;
+  for (const line of (patch || '').split(/\r?\n/)) {
+    const h = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
+    if (h) {
+      old = +h[1]; left = +(h[2] ?? 1); next = +h[3]; right = +(h[4] ?? 1);
+      rows.push({kind:'meta',line,first:old+(left===0?1:0),end:old+Math.max(left,1)}); continue;
+    }
+    const mark = line[0];
+    if (mark === '+' && right > 0) {
+      rows.push({kind:'add',line,next:next++}); right--; adds++;
+    } else if (mark === '-' && left > 0) {
+      rows.push({kind:'del',line,old:old++}); left--; dels++;
+    } else if (mark === ' ' && left > 0 && right > 0) {
+      rows.push({kind:'ctx',line,old:old++,next:next++}); left--; right--;
+    } else if (line.startsWith('\\ No newline')) rows.push({kind:'meta',line});
+  }
+  return {rows,adds,dels};
+}
+let files = [], split = false, limited = false, problem = '', expanded = new Set();
+let viewed = new Set(), viewKey = '', fullRequest = null;
+const fullFiles = new Map();
+async function patchKey(file) {
+  const bytes = new TextEncoder().encode(JSON.stringify([file.path,file.status,file.patch]));
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+}
+async function fullFile(f) {
+  if (fullFiles.has(f.key)) return fullFiles.get(f.key);
+  // A single bounded snapshot serves all gaps until Refresh.
+  if (!fullRequest) fullRequest = fetch('/api/local-diff?'+[TARGET_QUERY,'context=full'].filter(Boolean).join('&'),{cache:'no-store'}).then(async r=>{
+    if (!r.ok) throw Error('Could not load file context.');
+    return (await r.json()).files;
+  }).catch(e=>{ fullRequest=null; throw e; });
+  const candidate=(await fullRequest).find(x=>x.path===f.path);
+  if (!candidate || candidate.truncated || f.truncated) throw Error('Full context exceeds the local preview limit, or the file changed. Refresh to check again.');
+  const indexLine=p=>p.match(/^index .+$/m)?.[0];
+  if(indexLine(candidate.patch)!==indexLine(f.patch)) throw Error('This file changed. Refresh before expanding.');
+  const lines=new Map(); let end=1;
+  for (const row of parsePatch(candidate.patch).rows) {
+    if (row.end) end=row.end;
+    if (row.kind==='ctx') lines.set(row.old,row);
+  }
+  const full={lines,end}; fullFiles.set(f.key,full); return full;
+}
+const OCTICON={"file-16": "<path d=\"M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z\"></path>", "file-directory-fill-16": "<path d=\"M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z\"></path>", "file-directory-open-fill-16": "<path d=\"M.513 1.513A1.75 1.75 0 0 1 1.75 1h3.5c.55 0 1.07.26 1.4.7l.9 1.2a.25.25 0 0 0 .2.1H13a1 1 0 0 1 1 1v.5H2.75a.75.75 0 0 0 0 1.5h11.978a1 1 0 0 1 .994 1.117L15 13.25A1.75 1.75 0 0 1 13.25 15H1.75A1.75 1.75 0 0 1 0 13.25V2.75c0-.464.184-.91.513-1.237Z\"></path>", "search-16": "<path d=\"M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z\"></path>", "sidebar-collapse-16": "<path d=\"M6.823 7.823a.25.25 0 0 1 0 .354l-2.396 2.396A.25.25 0 0 1 4 10.396V5.604a.25.25 0 0 1 .427-.177Z\"></path><path d=\"M1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25V1.75C0 .784.784 0 1.75 0ZM1.5 1.75v12.5c0 .138.112.25.25.25H9.5v-13H1.75a.25.25 0 0 0-.25.25ZM11 14.5h3.25a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25H11Z\"></path>", "sidebar-expand-16": "<path d=\"m4.177 7.823 2.396-2.396A.25.25 0 0 1 7 5.604v4.792a.25.25 0 0 1-.427.177L4.177 8.177a.25.25 0 0 1 0-.354Z\"></path><path d=\"M0 1.75C0 .784.784 0 1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25H9.5v-13Zm12.5 13a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25H11v13Z\"></path>", "diff-added-16": "<path d=\"M2.75 1h10.5c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 13.25 15H2.75A1.75 1.75 0 0 1 1 13.25V2.75C1 1.784 1.784 1 2.75 1Zm10.5 1.5H2.75a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25ZM8 4a.75.75 0 0 1 .75.75v2.5h2.5a.75.75 0 0 1 0 1.5h-2.5v2.5a.75.75 0 0 1-1.5 0v-2.5h-2.5a.75.75 0 0 1 0-1.5h2.5v-2.5A.75.75 0 0 1 8 4Z\"></path>", "diff-modified-16": "<path d=\"M13.25 1c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 13.25 15H2.75A1.75 1.75 0 0 1 1 13.25V2.75C1 1.784 1.784 1 2.75 1ZM2.75 2.5a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25ZM8 10a2 2 0 1 1-.001-3.999A2 2 0 0 1 8 10Z\"></path>", "diff-removed-16": "<path d=\"M13.25 1c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 13.25 15H2.75A1.75 1.75 0 0 1 1 13.25V2.75C1 1.784 1.784 1 2.75 1ZM2.75 2.5a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25Zm8.5 6.25h-6.5a.75.75 0 0 1 0-1.5h6.5a.75.75 0 0 1 0 1.5Z\"></path>", "diff-renamed-16": "<path d=\"M13.25 1c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 13.25 15H2.75A1.75 1.75 0 0 1 1 13.25V2.75C1 1.784 1.784 1 2.75 1ZM2.75 2.5a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25V2.75a.25.25 0 0 0-.25-.25Zm9.03 6.03-3.25 3.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.97-1.97H4.75a.75.75 0 0 1 0-1.5h4.69L7.47 5.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018l3.25 3.25a.75.75 0 0 1 0 1.06Z\"></path>", "fold-up-16": "<path d=\"M7.823 1.677 4.927 4.573A.25.25 0 0 0 5.104 5H7.25v3.236a.75.75 0 1 0 1.5 0V5h2.146a.25.25 0 0 0 .177-.427L8.177 1.677a.25.25 0 0 0-.354 0ZM13.75 11a.75.75 0 0 0 0 1.5h.5a.75.75 0 0 0 0-1.5h-.5Zm-3.75.75a.75.75 0 0 1 .75-.75h.5a.75.75 0 0 1 0 1.5h-.5a.75.75 0 0 1-.75-.75ZM7.75 11a.75.75 0 0 0 0 1.5h.5a.75.75 0 0 0 0-1.5h-.5ZM4 11.75a.75.75 0 0 1 .75-.75h.5a.75.75 0 0 1 0 1.5h-.5a.75.75 0 0 1-.75-.75ZM1.75 11a.75.75 0 0 0 0 1.5h.5a.75.75 0 0 0 0-1.5h-.5Z\"></path>", "fold-down-16": "<path d=\"m8.177 14.323 2.896-2.896a.25.25 0 0 0-.177-.427H8.75V7.764a.75.75 0 1 0-1.5 0V11H5.104a.25.25 0 0 0-.177.427l2.896 2.896a.25.25 0 0 0 .354 0ZM2.25 5a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM6 4.25a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5a.75.75 0 0 1 .75.75ZM8.25 5a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM12 4.25a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5a.75.75 0 0 1 .75.75Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5Z\"></path>", "unfold-16": "<path d=\"m8.177.677 2.896 2.896a.25.25 0 0 1-.177.427H8.75v1.25a.75.75 0 0 1-1.5 0V4H5.104a.25.25 0 0 1-.177-.427L7.823.677a.25.25 0 0 1 .354 0ZM7.25 10.75a.75.75 0 0 1 1.5 0V12h2.146a.25.25 0 0 1 .177.427l-2.896 2.896a.25.25 0 0 1-.354 0l-2.896-2.896A.25.25 0 0 1 5.104 12H7.25v-1.25Zm-5-2a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM6 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 6 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM12 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 12 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5Z\"></path>", "fold-16": "<path d=\"M10.896 2H8.75V.75a.75.75 0 0 0-1.5 0V2H5.104a.25.25 0 0 0-.177.427l2.896 2.896a.25.25 0 0 0 .354 0l2.896-2.896A.25.25 0 0 0 10.896 2ZM8.75 15.25a.75.75 0 0 1-1.5 0V14H5.104a.25.25 0 0 1-.177-.427l2.896-2.896a.25.25 0 0 1 .354 0l2.896 2.896a.25.25 0 0 1-.177.427H8.75v1.25Zm-6.5-6.5a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM6 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 6 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5ZM12 8a.75.75 0 0 1-.75.75h-.5a.75.75 0 0 1 0-1.5h.5A.75.75 0 0 1 12 8Zm2.25.75a.75.75 0 0 0 0-1.5h-.5a.75.75 0 0 0 0 1.5h.5Z\"></path>", "copy-16": "<path d=\"M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z\"></path><path d=\"M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z\"></path>", "check-16": "<path d=\"M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z\"></path>", "chevron-down-16": "<path d=\"M12.78 5.22a.749.749 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.06 0L3.22 6.28a.749.749 0 1 1 1.06-1.06L8 8.939l3.72-3.719a.749.749 0 0 1 1.06 0Z\"></path>", "chevron-right-16": "<path d=\"M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z\"></path>", "chevron-down-12": "<path d=\"M6 8.825c-.2 0-.4-.1-.5-.2l-3.3-3.3c-.3-.3-.3-.8 0-1.1.3-.3.8-.3 1.1 0l2.7 2.7 2.7-2.7c.3-.3.8-.3 1.1 0 .3.3.3.8 0 1.1l-3.2 3.2c-.2.2-.4.3-.6.3Z\"></path>", "chevron-right-12": "<path d=\"M4.7 10c-.2 0-.4-.1-.5-.2-.3-.3-.3-.8 0-1.1L6.9 6 4.2 3.3c-.3-.3-.3-.8 0-1.1.3-.3.8-.3 1.1 0l3.3 3.2c.3.3.3.8 0 1.1L5.3 9.7c-.2.2-.4.3-.6.3Z\"></path>", "plus-16": "<path d=\"M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z\"></path>", "check-circle-16": "<path d=\"M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm1.5 0a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm10.28-1.72-4.5 4.5a.75.75 0 0 1-1.06 0l-2-2a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018l1.47 1.47 3.97-3.97a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Z\"></path>", "comment-discussion-16": "<path d=\"M1.75 1h8.5c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 10.25 10H7.061l-2.574 2.573A1.458 1.458 0 0 1 2 11.543V10h-.25A1.75 1.75 0 0 1 0 8.25v-5.5C0 1.784.784 1 1.75 1ZM1.5 2.75v5.5c0 .138.112.25.25.25h1a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h3.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25h-8.5a.25.25 0 0 0-.25.25Zm13 2a.25.25 0 0 0-.25-.25h-.5a.75.75 0 0 1 0-1.5h.5c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 14.25 12H14v1.543a1.458 1.458 0 0 1-2.487 1.03L9.22 12.28a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l2.22 2.22v-2.19a.75.75 0 0 1 .75-.75h1a.25.25 0 0 0 .25-.25Z\"></path>", "kebab-horizontal-16": "<path d=\"M8 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM1.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm13 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z\"></path>", "file-diff-16": "<path d=\"M1 1.75C1 .784 1.784 0 2.75 0h7.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16H2.75A1.75 1.75 0 0 1 1 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25V4.664a.25.25 0 0 0-.073-.177l-2.914-2.914a.25.25 0 0 0-.177-.073ZM8 3.25a.75.75 0 0 1 .75.75v1.5h1.5a.75.75 0 0 1 0 1.5h-1.5v1.5a.75.75 0 0 1-1.5 0V7h-1.5a.75.75 0 0 1 0-1.5h1.5V4A.75.75 0 0 1 8 3.25Zm-3 8a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1-.75-.75Z\"></path>", "heading-16": "<path d=\"M3.75 2a.75.75 0 0 1 .75.75V7h7V2.75a.75.75 0 0 1 1.5 0v10.5a.75.75 0 0 1-1.5 0V8.5h-7v4.75a.75.75 0 0 1-1.5 0V2.75A.75.75 0 0 1 3.75 2Z\"></path>", "bold-16": "<path d=\"M4 2h4.5a3.501 3.501 0 0 1 2.852 5.53A3.499 3.499 0 0 1 9.5 14H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Zm1 7v3h4.5a1.5 1.5 0 0 0 0-3Zm3.5-2a1.5 1.5 0 0 0 0-3H5v3Z\"></path>", "italic-16": "<path d=\"M6 2.75A.75.75 0 0 1 6.75 2h6.5a.75.75 0 0 1 0 1.5h-2.505l-3.858 9H9.25a.75.75 0 0 1 0 1.5h-6.5a.75.75 0 0 1 0-1.5h2.505l3.858-9H6.75A.75.75 0 0 1 6 2.75Z\"></path>", "list-ordered-16": "<path d=\"M5 3.25a.75.75 0 0 1 .75-.75h8.5a.75.75 0 0 1 0 1.5h-8.5A.75.75 0 0 1 5 3.25Zm0 5a.75.75 0 0 1 .75-.75h8.5a.75.75 0 0 1 0 1.5h-8.5A.75.75 0 0 1 5 8.25Zm0 5a.75.75 0 0 1 .75-.75h8.5a.75.75 0 0 1 0 1.5h-8.5a.75.75 0 0 1-.75-.75ZM.924 10.32a.5.5 0 0 1-.851-.525l.001-.001.001-.002.002-.004.007-.011c.097-.144.215-.273.348-.384.228-.19.588-.392 1.068-.392.468 0 .858.181 1.126.484.259.294.377.673.377 1.038 0 .987-.686 1.495-1.156 1.845l-.047.035c-.303.225-.522.4-.654.597h1.357a.5.5 0 0 1 0 1H.5a.5.5 0 0 1-.5-.5c0-1.005.692-1.52 1.167-1.875l.035-.025c.531-.396.8-.625.8-1.078a.57.57 0 0 0-.128-.376C1.806 10.068 1.695 10 1.5 10a.658.658 0 0 0-.429.163.835.835 0 0 0-.144.153ZM2.003 2.5V6h.503a.5.5 0 0 1 0 1H.5a.5.5 0 0 1 0-1h.503V3.308l-.28.14a.5.5 0 0 1-.446-.895l1.003-.5a.5.5 0 0 1 .723.447Z\"></path>", "list-unordered-16": "<path d=\"M5.75 2.5h8.5a.75.75 0 0 1 0 1.5h-8.5a.75.75 0 0 1 0-1.5Zm0 5h8.5a.75.75 0 0 1 0 1.5h-8.5a.75.75 0 0 1 0-1.5Zm0 5h8.5a.75.75 0 0 1 0 1.5h-8.5a.75.75 0 0 1 0-1.5ZM2 14a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm1-6a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM2 4a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z\"></path>", "tasklist-16": "<path d=\"M2 2h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Zm4.655 8.595a.75.75 0 0 1 0 1.06L4.03 14.28a.75.75 0 0 1-1.06 0l-1.5-1.5a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l.97.97 2.095-2.095a.75.75 0 0 1 1.06 0ZM9.75 2.5h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5Zm0 5h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5Zm0 5h5.5a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5Zm-7.25-9v3h3v-3Z\"></path>", "quote-16": "<path d=\"M1.75 2.5h10.5a.75.75 0 0 1 0 1.5H1.75a.75.75 0 0 1 0-1.5Zm4 5h8.5a.75.75 0 0 1 0 1.5h-8.5a.75.75 0 0 1 0-1.5Zm0 5h8.5a.75.75 0 0 1 0 1.5h-8.5a.75.75 0 0 1 0-1.5ZM2.5 7.75v6a.75.75 0 0 1-1.5 0v-6a.75.75 0 0 1 1.5 0Z\"></path>", "code-16": "<path d=\"m11.28 3.22 4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L13.94 8l-3.72-3.72a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215Zm-6.56 0a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L2.06 8l3.72 3.72a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L.47 8.53a.75.75 0 0 1 0-1.06Z\"></path>", "link-16": "<path d=\"m7.775 3.275 1.25-1.25a3.5 3.5 0 1 1 4.95 4.95l-2.5 2.5a3.5 3.5 0 0 1-4.95 0 .751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018 1.998 1.998 0 0 0 2.83 0l2.5-2.5a2.002 2.002 0 0 0-2.83-2.83l-1.25 1.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042Zm-4.69 9.64a1.998 1.998 0 0 0 2.83 0l1.25-1.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042l-1.25 1.25a3.5 3.5 0 1 1-4.95-4.95l2.5-2.5a3.5 3.5 0 0 1 4.95 0 .751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018 1.998 1.998 0 0 0-2.83 0l-2.5 2.5a1.998 1.998 0 0 0 0 2.83Z\"></path>", "reply-16": "<path d=\"M6.78 1.97a.75.75 0 0 1 0 1.06L3.81 6h6.44A4.75 4.75 0 0 1 15 10.75v2.5a.75.75 0 0 1-1.5 0v-2.5a3.25 3.25 0 0 0-3.25-3.25H3.81l2.97 2.97a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L1.47 7.28a.75.75 0 0 1 0-1.06l4.25-4.25a.75.75 0 0 1 1.06 0Z\"></path>", "paperclip-16": "<path d=\"M12.212 3.02a1.753 1.753 0 0 0-2.478.003l-5.83 5.83a3.007 3.007 0 0 0-.88 2.127c0 .795.315 1.551.88 2.116.567.567 1.333.89 2.126.89.79 0 1.548-.321 2.116-.89l5.48-5.48a.75.75 0 0 1 1.061 1.06l-5.48 5.48a4.492 4.492 0 0 1-3.177 1.33c-1.2 0-2.345-.487-3.187-1.33a4.483 4.483 0 0 1-1.32-3.177c0-1.195.475-2.341 1.32-3.186l5.83-5.83a3.25 3.25 0 0 1 5.553 2.297c0 .863-.343 1.691-.953 2.301L7.439 12.39c-.375.377-.884.59-1.416.593a1.998 1.998 0 0 1-1.412-.593 1.992 1.992 0 0 1 0-2.828l5.48-5.48a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042l-5.48 5.48a.492.492 0 0 0 0 .707.499.499 0 0 0 .352.154.51.51 0 0 0 .356-.154l5.833-5.827a1.755 1.755 0 0 0 0-2.481Z\"></path>", "comment-16": "<path d=\"M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z\"></path>", "code-review-16": "<path d=\"M1.75 1h12.5c.966 0 1.75.784 1.75 1.75v8.5A1.75 1.75 0 0 1 14.25 13H8.061l-2.574 2.573A1.458 1.458 0 0 1 3 14.543V13H1.75A1.75 1.75 0 0 1 0 11.25v-8.5C0 1.784.784 1 1.75 1ZM1.5 2.75v8.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h6.5a.25.25 0 0 0 .25-.25v-8.5a.25.25 0 0 0-.25-.25H1.75a.25.25 0 0 0-.25.25Zm5.28 1.72a.75.75 0 0 1 0 1.06L5.31 7l1.47 1.47a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-2-2a.75.75 0 0 1 0-1.06l2-2a.75.75 0 0 1 1.06 0Zm2.44 0a.75.75 0 0 1 1.06 0l2 2a.75.75 0 0 1 0 1.06l-2 2a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L10.69 7 9.22 5.53a.75.75 0 0 1 0-1.06Z\"></path>"};
+// GitHub's Octicons (official @primer/octicons markup), at their native 16px or 12px size.
+function octicon(name, size=16) {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox',`0 0 ${size} ${size}`); svg.setAttribute('width',size); svg.setAttribute('height',size);
+  svg.setAttribute('aria-hidden','true'); svg.setAttribute('class','octicon octicon-'+name); svg.setAttribute('fill','currentColor');
+  svg.innerHTML=OCTICON[name+'-'+size]; return svg;
+}
+// Hidden lines around each hunk, as on GitHub: the gap before a hunk belongs to its header row,
+// and a trailing row covers the lines after the last hunk (EOF is only known once expanded).
+function contextRows(f) {
+  if (f.truncated || !['modified','renamed'].includes(f.status)) return f.rows;
+  if (f.contextRows) return f.contextRows;
+  const rows=[]; let end=1, seen=false;
+  for (const row of f.rows) {
+    if (row.first!=null) {
+      const gap=row.first>end?{start:end,stop:row.first,above:seen,below:true,head:[],tail:[]}:null;
+      rows.push({...row,gap}); end=row.end; seen=true; continue;
+    }
+    rows.push(row);
+  }
+  // Only offer a trailing expander when the compact patch ended with a full context margin.
+  if (seen && rows.slice(-3).every(r=>r.kind==='ctx'))
+    rows.push({kind:'meta',line:'',gap:{start:end,stop:null,above:true,below:false,head:[],tail:[]}});
+  return f.contextRows=rows;
+}
+function tableFor(f) {
+  const table = el('table','code' + (split?' split':''));
+  table.append(el('caption','sr','Changes to ' + f.path));
+  const cols = el('colgroup');
+  for (const cls of (split?['num','src','num','src']:['num','num','src'])) cols.append(el('col','col-'+cls));
+  table.append(cols);
+  const head = table.createTHead().insertRow();
+  for (const title of (split?['Old line','Old content','New line','New content']:['Old','New','Change'])) head.append(el('th','',title));
+  const body = table.createTBody();
+  const marks={add:'+',del:'-',ctx:' '};
+  const cell = (tr,cls,value) => {
+    const td=el('td',cls);
+    if (value!=null && cls.startsWith('src ')) {
+      // The patch line's first character is the +/- marker; GitHub draws it beside the code.
+      const kind=cls.split(' ')[1];
+      td.dataset.marker=marks[kind] ?? ' ';
+      const text=String(value).slice(1);
+      if (window.diffSyntax) window.diffSyntax(td,text,f.path); else td.textContent=text;
+    } else if (value!=null) td.textContent=value;
+    tr.append(td);
+  };
+  function side(tr,r,key) {
+    cell(tr,'num '+(r?.kind || 'blank'),r?.[key]); cell(tr,'src '+(r?.kind || 'blank'),r?.line);
+    if (r) commentable(tr.lastElementChild,f,(key==='old'?'L':'R')+r[key]);
+  }
+  function contextLine(r) {
+    const tr=el('tr');
+    if (split) { side(tr,r,'old'); side(tr,r,'next'); }
+    else { cell(tr,'num ctx',r.old); cell(tr,'num ctx',r.next); cell(tr,'src ctx',r.line); commentable(tr.lastElementChild,f,'R'+r.next,'L'+r.old); }
+    return tr;
+  }
+  // A hunk header row: GitHub's expander gutter (fold up / fold down / unfold) and the @@ line.
+  function hunkRow(r) {
+    const tr=el('tr','hunk'), gutter=el('td','hunk-gutter'), code=el('td','hunk-code',r.line);
+    gutter.colSpan=split?1:2; code.colSpan=split?3:1; tr.append(gutter,code);
+    const g=r.gap;
+    function controls() {
+      if (!g) return;
+      const remaining=g.stop===null?Infinity:g.stop-g.start;
+      // Once the gap is closed the code joins up and GitHub drops the @@ row.
+      if (!remaining) { tr.remove(); return; }
+      gutter.replaceChildren();
+      const dirs=!g.above?['up']:!g.below?['down']:remaining<=20?['all']:['down','up'];
+      const names={up:'fold-up',down:'fold-down',all:'unfold'}, labels={up:'Expand Up',down:'Expand Down',all:'Expand All'};
+      for (const dir of dirs) {
+        const btn=el('button','expander'); btn.type='button';
+        btn.append(octicon(names[dir])); btn.title=labels[dir]; btn.setAttribute('aria-label',labels[dir]);
+        gutter.append(btn);
+        btn.onclick=async()=>{
+          for (const b of gutter.children) b.disabled=true;
+          try {
+            const full=await fullFile(f); if (!tr.isConnected) return;
+            const stop=g.stop??full.end, up=dir==='up';
+            const lo=up?Math.max(g.start,stop-20):g.start, hi=dir==='all'?stop:up?stop:Math.min(stop,g.start+20);
+            const reveal=[];
+            for (let n=lo;n<hi;n++) {
+              if (!full.lines.has(n)) throw Error('Context changed. Refresh before expanding.');
+              reveal.push(full.lines.get(n));
+            }
+            const anchor=up?tr.nextElementSibling:tr.previousElementSibling, top=anchor?.getBoundingClientRect().top;
+            if (up) { g.tail.unshift(...reveal); g.stop=lo; tr.after(...reveal.map(contextLine)); }
+            else { g.head.push(...reveal); g.start=hi; g.stop=stop; tr.before(...reveal.map(contextLine)); }
+            controls(); if (anchor) window.scrollBy(0,anchor.getBoundingClientRect().top-top);
+          } catch(err) { code.textContent=err.message; for (const b of gutter.children) b.disabled=false; }
+        };
+      }
+    }
+    if (g) for (const x of g.head) body.append(contextLine(x));
+    body.append(tr); controls();
+    if (f.allExpanded) tr.remove();  // the whole file is shown: no @@ rows, as on GitHub
+    if (g) for (const x of g.tail) body.append(contextLine(x));
+  }
+  const rows = contextRows(f);
+  for (let i=0;i<rows.length;) {
+    const r = rows[i++];
+    if (r.kind === 'meta' && (r.gap || r.line.startsWith('@@'))) hunkRow(r);
+    else if (r.kind === 'meta') {
+      const td = el('td','src ctx no-newline',r.line); td.colSpan = split?4:3; body.insertRow().append(td);
+    } else if (!split) {
+      const tr = body.insertRow(); cell(tr,'num '+r.kind,r.old); cell(tr,'num '+r.kind,r.next); cell(tr,'src '+r.kind,r.line);
+      if (r.kind==='del') commentable(tr.lastElementChild,f,'L'+r.old);
+      else commentable(tr.lastElementChild,f,'R'+r.next,r.kind==='ctx'?'L'+r.old:null);
+    } else if (r.kind === 'ctx') {
+      const tr = body.insertRow(); side(tr,r,'old'); side(tr,r,'next');
+    } else {
+      const before=[], after=[]; let change=r;
+      while (true) {
+        (change.kind==='del'?before:after).push(change);
+        if (!['del','add'].includes(rows[i]?.kind)) break;
+        change=rows[i++];
+      }
+      for (let j=0;j<Math.max(before.length,after.length);j++) {
+        const tr=body.insertRow(); side(tr,before[j],'old'); side(tr,after[j],'next');
+      }
+    }
+  }
+  table.dataset.path=f.path; placeThreads(f,table);
+  const box=el('div','scroll'); box.tabIndex=0; box.setAttribute('role','region'); box.setAttribute('aria-label','Scrollable diff for '+f.path); box.append(table); return box;
+}
+// "Expand all" in the file header: every hidden line, or back to the compact patch.
+async function expandAll(f, box, button) {
+  button.disabled=true;
+  try {
+    if (f.allExpanded) { f.contextRows=null; f.allExpanded=false; }
+    else {
+      const full=await fullFile(f);
+      for (const r of contextRows(f)) {
+        const g=r.gap; if (!g) continue;
+        const stop=g.stop??full.end;
+        for (let n=g.start;n<stop;n++) {
+          if (!full.lines.has(n)) throw Error('Context changed. Refresh before expanding.');
+          g.head.push(full.lines.get(n));
+        }
+        g.start=g.stop=stop;
+      }
+      f.allExpanded=true;
+    }
+    box.replaceChildren(tableFor(f));
+    button.replaceChildren(octicon(f.allExpanded?'fold':'unfold'));
+    button.title=button.ariaLabel=f.allExpanded?'Collapse expanded lines':'Expand all';
+  } catch(err) { button.title=err.message; }
+  finally { button.disabled=false; }
+}
+
+/* ---------- Line comments, as on GitHub ----------
+   A comment belongs to one line of one file: its item is "<path>:R<n>" (new line n) or "<path>:L<n>"
+   (old line n). They use the same comment API as every other page, so `artifact-manager watch` reports
+   them and the agent answers in the thread. */
+// What this page reviews (chosen in the worktrees and branches list): 'local' is the server's own checkout.
+const TARGET=new URLSearchParams(location.search).get('target') || 'local';
+const TARGET_QUERY=TARGET==='local'?'':'target='+encodeURIComponent(TARGET);
+const BASE_DOC=document.body.dataset.doc || 'github-diff--local';
+const DOC=TARGET==='local'?BASE_DOC:BASE_DOC+'@'+TARGET, GROUP=document.body.dataset.group || 'GitHub diff';
+let threads=[], threadsSnap='', agentName='';
+const drafts=new Map();          // thread id or "new:<item>" -> unsent text
+const previewCtx=new Map();      // editor key -> the lines a suggestion would replace
+const openReplies=new Set();     // thread ids with the reply box open
+const shownResolved=new Set();   // resolved thread ids the reader expanded
+const me=()=>{ try { return (localStorage.getItem('cf-author')||'You').trim()||'You'; } catch { return 'You'; } };
+async function commentApi(method,path,body) {
+  const r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  if(!r.ok) throw Error((await r.json().catch(()=>({}))).error || 'Request failed');
+  return r.json();
+}
+function ago(iso) {
+  const s=Math.max(0,(Date.now()-new Date(iso).getTime())/1000);
+  if(s<60) return 'now'; const m=Math.floor(s/60); if(m<60) return m+(m===1?' minute ago':' minutes ago');
+  const h=Math.floor(m/60); if(h<24) return h+(h===1?' hour ago':' hours ago');
+  // GitHub's relative-time: "N days ago" up to 30 days, then "on May 21, 2024" (year omitted this year).
+  const d=Math.floor(h/24); if(d<30) return d===1?'yesterday':d+' days ago';
+  const date=new Date(iso), sameYear=date.getFullYear()===new Date().getFullYear();
+  return 'on '+date.toLocaleDateString('en-US',{month:'short',day:'numeric',...(sameYear?{}:{year:'numeric'})});
+}
+// GitHub-flavoured markdown, as GitHub renders comments: headings, paragraphs (a newline is a line
+// break), emphasis, strikethrough, code, fenced code with highlighting, links, autolinks, images, quotes,
+// nested ordered/unordered/task lists, tables, rules, and ```suggestion blocks. All text is escaped;
+// no raw HTML is rendered.
+const MD_LANG={js:'js',javascript:'js',jsx:'js',ts:'ts',typescript:'ts',tsx:'ts',py:'py',python:'py',sh:'sh',bash:'sh',shell:'sh',zsh:'sh',
+  json:'json',yaml:'yaml',yml:'yaml',toml:'toml',html:'html',xml:'xml',svg:'svg',css:'css',scss:'css',go:'go',rust:'rs',rs:'rs',java:'java',
+  kotlin:'kt',kt:'kt',c:'c',cpp:'cpp','c++':'cpp',cs:'cs',csharp:'cs',swift:'swift',ruby:'rb',rb:'rb'};
+function mdEscape(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function mdUrl(u){ u=u.trim(); return /^(https?:|mailto:|#|\/|\.\/|\.\.\/)/i.test(u) ? mdEscape(u) : null; }
+function mdInline(text) {
+  const slots=[]; const keep=html=>'\u0000'+(slots.push(html)-1)+'\u0000';
+  let t=String(text);
+  t=t.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g,(_,__,code)=>keep('<code>'+mdEscape(code.replace(/^ (.*) $/,'$1'))+'</code>'));
+  t=t.replace(/\\([\\`*_{}\[\]()#+\-.!~|>])/g,(_,c)=>keep(mdEscape(c)));
+  t=t.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g,(m,alt,url,title)=>{ const u=mdUrl(url); return u?keep(`<img src="${u}" alt="${mdEscape(alt)}"${title?` title="${mdEscape(title)}"`:''}>`):m; });
+  t=t.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g,(m,label,url,title)=>{ const u=mdUrl(url); return u?keep(`<a href="${u}"${title?` title="${mdEscape(title)}"`:''} target="_blank" rel="noopener noreferrer">`)+label+keep('</a>'):m; });
+  t=t.replace(/<(https?:\/\/[^\s>]+)>/g,(_,url)=>keep(`<a href="${mdEscape(url)}" target="_blank" rel="noopener noreferrer">${mdEscape(url)}</a>`));
+  t=t.replace(/(^|[\s(])(https?:\/\/[^\s<)]+[^\s<).,:;!?'"])/g,(_,pre,url)=>pre+keep(`<a href="${mdEscape(url)}" target="_blank" rel="noopener noreferrer">${mdEscape(url)}</a>`));
+  t=mdEscape(t);
+  t=t.replace(/\*\*\*(?=\S)([\s\S]*?\S)\*\*\*/g,'<strong><em>$1</em></strong>').replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g,'<strong>$1</strong>')
+     .replace(/(^|[^\w])__(?=\S)([\s\S]*?\S)__(?!\w)/g,'$1<strong>$2</strong>')
+     .replace(/\*(?=[^\s*])([^*]*?[^\s*])\*/g,'<em>$1</em>').replace(/\*(?=[^\s*])([^*])\*/g,'<em>$1</em>')
+     .replace(/(^|[^\w])_(?=\S)([^_]*?\S)_(?!\w)/g,'$1<em>$2</em>')
+     .replace(/~~(?=\S)([\s\S]*?\S)~~/g,'<del>$1</del>');
+  return t.replace(/\u0000(\d+)\u0000/g,(_,n)=>slots[+n]);
+}
+function mdCode(code,lang) {
+  const ext=MD_LANG[(lang||'').toLowerCase()];
+  if(!ext || !window.diffSyntax) return mdEscape(code);
+  return code.split('\n').map(line=>{ const span=document.createElement('span'); window.diffSyntax(span,line,'x.'+ext); return span.innerHTML; }).join('\n');
+}
+function mdTableRow(line){ return line.trim().replace(/^\||\|$/g,'').split(/(?<!\\)\|/).map(c=>c.trim()); }
+function mdBlocks(lines,ctx) {
+  let out='', i=0, para=[];
+  const flush=()=>{ if(para.length){ out+='<p>'+para.map(mdInline).join('<br>')+'</p>'; para=[]; } };
+  const listItem=/^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+  while(i<lines.length) {
+    const line=lines[i];
+    let m;
+    if(!line.trim()){ flush(); i++; continue; }
+    if((m=/^\s*(`{3,}|~{3,})\s*([\w+-]*)\s*$/.exec(line))) {
+      flush(); const fence=m[1], lang=m[2]; const code=[]; i++;
+      while(i<lines.length && !lines[i].trim().startsWith(fence)) code.push(lines[i++]);
+      i++;
+      if(lang==='suggestion') out+=mdSuggestion(code,ctx);
+      else out+=`<pre><code${lang?` class="language-${mdEscape(lang)}"`:''}>${mdCode(code.join('\n'),lang)}</code></pre>`;
+      continue;
+    }
+    if((m=/^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line))){ flush(); const n=m[1].length; out+=`<h${n}>${mdInline(m[2])}</h${n}>`; i++; continue; }
+    if(/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)){ flush(); out+='<hr>'; i++; continue; }
+    if(/^\s{0,3}>/.test(line)){
+      flush(); const quoted=[];
+      while(i<lines.length && /^\s{0,3}>/.test(lines[i])) quoted.push(lines[i++].replace(/^\s{0,3}> ?/,''));
+      out+='<blockquote>'+mdBlocks(quoted,ctx)+'</blockquote>'; continue;
+    }
+    if(line.includes('|') && i+1<lines.length && /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/.test(lines[i+1]) && lines[i+1].includes('-')){
+      flush(); const head=mdTableRow(line), aligns=mdTableRow(lines[i+1]).map(c=>c.startsWith(':')&&c.endsWith(':')?'center':c.endsWith(':')?'right':c.startsWith(':')?'left':'');
+      const cell=(tag,c,k)=>`<${tag}${aligns[k]?` align="${aligns[k]}"`:''}>${mdInline(c||'')}</${tag}>`;
+      let html='<table><thead><tr>'+head.map((c,k)=>cell('th',c,k)).join('')+'</tr></thead><tbody>'; i+=2;
+      while(i<lines.length && lines[i].includes('|') && lines[i].trim()){ const row=mdTableRow(lines[i++]); html+='<tr>'+head.map((_,k)=>cell('td',row[k],k)).join('')+'</tr>'; }
+      out+=html+'</tbody></table>'; continue;
+    }
+    if((m=listItem.exec(line))){ flush(); const [html,next]=mdList(lines,i,ctx); out+=html; i=next; continue; }
+    para.push(line.replace(/^\s+/,'')); i++;
+  }
+  flush(); return out;
+}
+function mdList(lines,start,ctx) {
+  const first=/^(\s*)([-*+]|\d{1,9}[.)])\s+/.exec(lines[start]), indent=first[1].length, ordered=/\d/.test(first[2]);
+  const startNum=ordered?parseInt(first[2],10):1;
+  let html=ordered?`<ol${startNum!==1?` start="${startNum}"`:''}>`:'<ul>', i=start, task=false;
+  const items=[];
+  while(i<lines.length) {
+    const m=/^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/.exec(lines[i]);
+    if(!m || m[1].length<indent || m[1].length>indent+1 || /\d/.test(m[2])!==ordered) break;
+    const body=[m[3]]; i++;
+    while(i<lines.length && lines[i].trim() && (/^\s/.test(lines[i]) && (lines[i].match(/^\s*/)[0].length>indent+1))) body.push(lines[i++].slice(indent+2));
+    while(i<lines.length && !lines[i].trim() && i+1<lines.length && /^\s+\S/.test(lines[i+1]) && lines[i+1].match(/^\s*/)[0].length>indent+1) { body.push(''); i++;
+      while(i<lines.length && lines[i].trim() && lines[i].match(/^\s*/)[0].length>indent+1) body.push(lines[i++].slice(indent+2)); }
+    items.push(body);
+  }
+  for(const body of items) {
+    let check='', head=body[0];
+    const t=/^\[([ xX])\]\s+(.*)$/.exec(head);
+    if(t){ task=true; check=`<input type="checkbox" class="task-list-item-checkbox" disabled${t[1]!==' '?' checked':''}> `; head=t[2]; }
+    const rest=body.slice(1);
+    const inner=rest.length?mdInline(head)+mdBlocks(rest,ctx):mdInline(head);
+    html+=`<li${t?' class="task-list-item"':''}>${check}${inner}</li>`;
+  }
+  html+=ordered?'</ol>':'</ul>';
+  if(task) html=html.replace(/^<(ul|ol)/,'<$1 class="contains-task-list"');
+  return [html,i];
+}
+// ```suggestion: GitHub shows the commented lines as removed and the suggestion as added.
+function mdSuggestion(code,ctx) {
+  const before=(ctx&&ctx.original)||[];
+  const path=ctx&&ctx.path||'';
+  const row=(sign,text,cls)=>{ const span=document.createElement('span'); if(window.diffSyntax) window.diffSyntax(span,text,path); else span.textContent=text;
+    return `<tr class="${cls}"><td class="sg-marker">${sign}</td><td class="sg-code">${span.innerHTML||' '}</td></tr>`; };
+  return '<div class="suggested-change"><div class="sg-head">Suggested change</div><table class="sg-table">'
+    + before.map(t=>row('-',t,'del')).join('') + code.map(t=>row('+',t,'add')).join('') + '</table></div>';
+}
+function markdown(text,ctx) { return mdBlocks(String(text).replace(/\r\n?/g,'\n').split('\n'),ctx); }
+function avatar(name,agent) {
+  const a=el('span','avatar'+(agent?' agent':''),(name||'?').trim().charAt(0).toUpperCase());
+  let h=0; for(const c of name||'') h=(h*31+c.charCodeAt(0))%360;
+  if(!agent) a.style.background=`hsl(${h} 45% 45%)`;
+  else if(/openai/i.test(name)) a.classList.add('openai'); else if(/claude/i.test(name)) a.classList.add('claude');
+  return a;
+}
+// The Write / Preview editor GitHub uses for review comments.
+// GitHub's markdown editor: a header with Write / Preview and the formatting toolbar, the text area,
+// the attachments footer, then Cancel / Comment / Start a review below it.
+function editor(key,{submitLabel='Comment',onSubmit,onCancel,autofocus=true,review=false}) {
+  const wrap=el('div','md-composer'), box=el('div','md-editor'), head=el('div','md-head'), tabs=el('div','md-tabs');
+  const write=el('button','md-tab selected','Write'), preview=el('button','md-tab','Preview'); write.type=preview.type='button';
+  write.setAttribute('role','tab'); preview.setAttribute('role','tab'); tabs.setAttribute('role','tablist'); tabs.append(write,preview);
+  const area=el('textarea','md-input'); area.placeholder='Leave a comment'; area.value=drafts.get(key)||''; area.setAttribute('aria-label','Markdown value');
+  const shown=el('div','markdown-body md-preview'); shown.hidden=true;
+  const body=el('div','md-body'); body.append(area,shown);
+  const foot=el('div','md-foot'), files=el('span','md-files'); files.append(octicon('paperclip'),document.createTextNode('Paste, drop, or click to add files'));
+  const error=el('span','md-error',''); foot.append(files,error);
+  // Toolbar: each button edits the text the way GitHub's does.
+  const toolbar=el('div','md-toolbar'); toolbar.setAttribute('role','toolbar'); toolbar.setAttribute('aria-label','Formatting tools');
+  const edit=(fn)=>{ const a=area.selectionStart, b=area.selectionEnd, v=area.value, [text,s0,s1]=fn(v.slice(a,b),v,a,b);
+    area.setRangeText(text,a,b,'end'); area.focus(); area.setSelectionRange(a+s0,a+s1); area.dispatchEvent(new Event('input')); };
+  const wrapWith=(l,r,ph)=>sel=>{ const t=sel||ph; return [l+t+r,l.length,l.length+t.length]; };
+  const linePrefix=(p)=>(sel,v,a)=>{ const lines=(sel||'').split('\n'); const atStart=a===0||v[a-1]==='\n'; const t=(atStart?'':'\n')+lines.map((l,k)=>(typeof p==='function'?p(k):p)+l).join('\n'); return [t,t.length,t.length]; };
+  const tools=[
+    ['file-diff','Add a suggestion',()=>{ const ctx=previewCtx.get(key); const lines=(ctx&&ctx.original)||['']; return '```suggestion\n'+lines.join('\n')+'\n```'; }],
+    ['heading','Add heading text',sel=>{ const t='### '+(sel||''); return [t,t.length,t.length]; }],
+    ['bold','Add bold text',wrapWith('**','**','')],
+    ['italic','Add italic text',wrapWith('_','_','')],
+    ['list-ordered','Add a numbered list',linePrefix(k=>(k+1)+'. ')],
+    ['code','Add code',sel=>sel.includes('\n')?['```\n'+sel+'\n```',4,4+sel.length]:['`'+sel+'`',1,1+sel.length]],
+    ['link','Add a link',sel=>{ const t='['+sel+'](url)'; return [t,sel.length+3,sel.length+6]; }],
+  ];
+  for(const [icon,label,fn] of tools) {
+    const b=el('button','md-tool'); b.type='button'; b.title=label; b.setAttribute('aria-label',label); b.append(octicon(icon));
+    b.onclick=()=>{ if(icon==='file-diff'){ const t=fn(); edit(()=>[t,t.length,t.length]); } else edit(fn); };
+    toolbar.append(b);
+  }
+  const menuTool=(icon,label,items)=>{
+    const d=el('details','md-menu'), sum=el('summary','md-tool'); sum.title=label; sum.setAttribute('aria-label',label); sum.append(octicon(icon));
+    const list=el('div','md-menu-list');
+    for(const [text,fn] of items){ const it=el('button','md-menu-item',text); it.type='button'; if(fn) it.onclick=()=>{ d.open=false; edit(fn); }; else it.disabled=true; list.append(it); }
+    d.append(sum,list); return d;
+  };
+  toolbar.append(menuTool('kebab-horizontal','More formatting tools',[['Quote',linePrefix('> ')],['Bulleted list',linePrefix('- ')],['Task list',linePrefix('- [ ] ')]]),
+                 menuTool('reply','Insert saved reply',[['No saved replies yet',null]]));
+  head.append(tabs,toolbar); box.append(head,body,foot);
+  const actions=el('div','md-actions'), cancel=el('button','btn','Cancel'), submit=el('button','btn md-submit');
+  cancel.type=submit.type='button'; submit.append(octicon('comment'),document.createTextNode(submitLabel));
+  actions.append(cancel,submit);
+  if(review){ const start=el('button','btn btn-primary md-review'); start.type='button'; start.append(octicon('code-review'),document.createTextNode('Start a review'));
+    start.disabled=true; start.title='Reviews are not available in a local diff. Use Comment.'; actions.append(start); }
+  const sync=()=>{ submit.disabled=!area.value.trim(); };
+  area.addEventListener('input',()=>{ drafts.set(key,area.value); sync(); });
+  area.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&area.value.trim()){ e.preventDefault(); submit.click(); } if(e.key==='Escape') cancel.click(); });
+  write.onclick=()=>{ write.classList.add('selected'); preview.classList.remove('selected'); body.classList.remove('previewing'); area.hidden=false; shown.hidden=true; toolbar.hidden=false; area.focus(); };
+  preview.onclick=()=>{ preview.classList.add('selected'); write.classList.remove('selected'); body.classList.add('previewing'); shown.innerHTML=markdown(area.value,previewCtx.get(key))||'<p class="muted">Nothing to preview</p>'; area.hidden=true; shown.hidden=false; toolbar.hidden=true; };
+  cancel.onclick=()=>{ drafts.delete(key); onCancel(); };
+  submit.onclick=async()=>{
+    submit.disabled=true;
+    try { await onSubmit(area.value.trim()); drafts.delete(key); }
+    catch(err) { submit.disabled=false; error.textContent=err.message; }
+  };
+  wrap.append(box,actions); sync();
+  if(autofocus) requestAnimationFrame(()=>area.focus());
+  return wrap;
+}
+// Selecting lines, as on GitHub: drag the blue "+" across lines, or click a line number and shift-click
+// another, then click "+". The selection is one column of one file (one side in split view).
+let selection=null, dragging=null;
+function srcCells(table,ref){ const all=[...table.querySelectorAll('td.src[data-key]')]; return table.classList.contains('split')?all.filter(td=>td.cellIndex===ref.cellIndex):all; }
+function rangeCells(a,b){ const cells=srcCells(a.closest('table'),a); let x=cells.indexOf(a), y=cells.indexOf(b); if(x<0||y<0) return [a]; if(x>y)[x,y]=[y,x]; return cells.slice(x,y+1); }
+// Rows revealed by expanding are built before they join the table, so fall back to the current view.
+function rowCells(td){ const tr=td.closest('tr'); return tr?[...tr.children]:[td]; }
+// The line-number cells that belong to this code cell's side (one in split view, both in unified).
+// Rows revealed by expanding are built before they join the table, so fall back to the current view.
+function sideNums(td){ const tr=td.closest('tr'), table=td.closest('table'); if(!tr) return [];
+  if(!(table ? table.classList.contains('split') : split)) return [...tr.children].filter(c=>c.classList.contains('num'));
+  return [tr.children[[...tr.children].indexOf(td)-1]].filter(Boolean); }
+function paintSelection(cells){
+  document.querySelectorAll('.selected-line').forEach(n=>n.classList.remove('selected-line','selected-line-top','selected-line-bottom'));
+  cells.forEach(td=>rowCells(td).forEach(c=>c && c.classList.add('selected-line')));
+}
+function clearSelection(){ selection=null; paintSelection([]); }
+function lineLabel(key){ return (key[0]==='L'?'-':'+')+key.slice(1); }
+function rangeOf(item,path){ const m=/^([LR]\d+)(?:-([LR]\d+))?$/.exec(item.slice(path.length+1)); return m?{start:m[1],end:m[2]||m[1]}:null; }
+function commentable(td,f,key,alt) {
+  td.dataset.key=key; if(alt) td.dataset.alt=alt;
+  const add=el('button','add-line-comment'); add.type='button'; add.append(octicon('plus'));
+  add.title='Add a comment to this line'; add.setAttribute('aria-label',add.title+' ('+f.path+' line '+key.slice(1)+')');
+  // Press and drag to select several lines; release to comment on them.
+  add.addEventListener('pointerdown',e=>{
+    if(e.button!==0) return; e.preventDefault();
+    const start=selection && selection.cells.includes(td) ? selection.cells[0] : td;
+    dragging={f,start,end:selection && selection.cells.includes(td) ? selection.cells.at(-1) : td,moved:false};
+    paintSelection(rangeCells(dragging.start,dragging.end));
+  });
+  add.addEventListener('click',e=>{ e.stopPropagation(); if(e.detail===0) openNewComment(f,td,td); });  // keyboard
+  td.prepend(add);
+  // Line numbers select lines; shift-click extends the selection.
+  for(const num of sideNums(td)) {
+    num.addEventListener('click',e=>{
+      if(!td.closest('table').contains(num)) return;
+      const anchor=e.shiftKey && selection && selection.f===f && srcCells(td.closest('table'),td).includes(selection.cells[0]) ? selection.anchor : td;
+      selection={f,anchor,cells:rangeCells(anchor,td)}; paintSelection(selection.cells);
+    });
+  }
+}
+document.addEventListener('pointermove',e=>{
+  if(!dragging) return;
+  const cell=document.elementFromPoint(e.clientX,e.clientY)?.closest('td'); if(!cell) return;
+  const table=dragging.start.closest('table'); if(!table.contains(cell)) return;
+  const tr=cell.closest('tr'); const target=table.classList.contains('split')
+    ? tr.children[dragging.start.cellIndex] : tr.querySelector('td.src[data-key]');
+  if(!target || !target.dataset.key || !srcCells(table,dragging.start).includes(target)) return;
+  if(target!==dragging.end){ dragging.end=target; dragging.moved=true; paintSelection(rangeCells(dragging.start,target)); }
+});
+document.addEventListener('pointerup',()=>{
+  if(!dragging) return;
+  const {f,start,end}=dragging; dragging=null;
+  const cells=rangeCells(start,end); openNewComment(f,cells[0],cells.at(-1));
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape' && selection && !document.querySelector('tr.new-comment-row')) clearSelection(); });
+function openNewComment(f,first,last) {
+  const k1=first.dataset.key, k2=last.dataset.key, item=f.path+':'+(k1===k2?k1:k1+'-'+k2);
+  const table=last.closest('table'), line=last.closest('tr'), isSplit=table.classList.contains('split');
+  table.querySelectorAll('tr.new-comment-row').forEach(r=>{ if(!r.querySelector('textarea')?.value.trim()) r.remove(); });
+  selection={f,anchor:first,cells:rangeCells(first,last)}; paintSelection(selection.cells);
+  let after=line; while(after.nextElementSibling?.matches('.thread-row,.new-comment-row')) after=after.nextElementSibling;
+  const existing=table.querySelector(`tr.new-comment-row[data-item="${CSS.escape(item)}"]`);
+  if(existing){ existing.querySelectorAll('td').forEach(c=>c.classList.add('selected-line')); existing.querySelector('textarea')?.focus(); return; }
+  const tr=el('tr','new-comment-row'); tr.dataset.item=item;
+  const cells=(isSplit?['num','src composer-cell','num','src']:['num','num','src composer-cell']).map(cls=>el('td',cls+' selected-line'));
+  tr.append(...cells);
+  previewCtx.set('new:'+item,{path:f.path,original:selection.cells.map(td=>td.textContent.trimEnd())});
+  const card=el('div','composer-card'), head=el('div','composer-head');
+  head.append(avatar(me(),false),el('strong','',k1===k2?`Add a comment on line ${k1}`:`Add a comment on lines ${k1} to ${k2}`));
+  const close=()=>{ tr.remove(); clearSelection(); };
+  card.append(head,editor('new:'+item,{review:true,onCancel:close,
+    onSubmit:async body=>{ await commentApi('POST','/api/comments',{doc:DOC,body,author:me(),item}); close(); await loadThreads(true); }}));
+  const hide=el('button','composer-side'); hide.type='button'; hide.append(octicon('reply'));
+  hide.title='Hide comment box'; hide.setAttribute('aria-label',hide.title); hide.onclick=close;
+  const holder=el('div','composer'); holder.append(card,hide);
+  tr.querySelector('.composer-cell').append(holder);
+  after.after(tr);
+}
+function commentRow(table,cls) {
+  const tr=el('tr',cls), td=el('td'); td.colSpan=table.classList.contains('split')?4:3; tr.append(td); return [tr,td];
+}
+function threadView(t) {
+  const box=el('div','review-thread'+(t.resolved?' resolved':''));
+  const messages=[t,...t.replies];
+  const range=t.range;
+  if(range && range.start!==range.end) box.append(el('div','rt-lines',`Comment on lines ${range.start} to ${range.end}`));
+  const collapsed=t.resolved && !shownResolved.has(t.id);
+  if(t.resolved) {
+    // GitHub folds resolved conversations behind this header; the chevron opens them.
+    const head=el('div','rt-head'), chev=el('button','rt-chevron'); chev.type='button';
+    chev.append(octicon(collapsed?'chevron-right':'chevron-down'));
+    chev.title='Comment thread'; chev.setAttribute('aria-label',(collapsed?'Show':'Hide')+' resolved conversation'); chev.setAttribute('aria-expanded',String(!collapsed));
+    chev.onclick=()=>{ if(collapsed) shownResolved.add(t.id); else shownResolved.delete(t.id); rerenderThread(t); };
+    const text=el('span','rt-head-text'); text.append(document.createTextNode('This conversation was marked as resolved. '));
+    head.append(chev,text,el('span','Label','Resolved')); box.append(head);
+    if(collapsed) return box;
+  }
+  const list=el('div','rc-list'); box.append(list);
+  for(const m of messages) {
+    const c=el('div','review-comment'), head=el('div','rc-head'), who=el('div','rc-who');
+    who.append(avatar(m.author,m.agent),el('strong','rc-author',m.author));
+    const when=el('span','rc-time',ago(m.created_at)); when.title=new Date(m.created_at).toLocaleString(); who.append(when);
+    const side=el('div','rc-side');
+    if(m.agent) side.append(el('span','Label','bot'));
+    // The comment menu: Copy Markdown, as on GitHub.
+    const menu=el('details','rc-menu'), dots=el('summary','rc-dots'); dots.append(octicon('kebab-horizontal')); dots.setAttribute('aria-label','Show options');
+    const options=el('div','rc-menu-list'), copy=el('button','rc-menu-item','Copy Markdown'); copy.type='button';
+    copy.onclick=()=>{ try { navigator.clipboard.writeText(m.body); } catch {} menu.open=false; };
+    options.append(copy); menu.append(dots,options); side.append(menu);
+    head.append(who,side);
+    const body=el('div','markdown-body rc-body'); body.innerHTML=markdown(m.body,t.ctx);
+    c.append(head,body); list.append(c);
+  }
+  const last=messages.at(-1);
+  // Only while an agent is watching this page's group, as the watcher's lease says.
+  if(agentName && t.working_at && !last.agent && Date.now()-new Date(t.working_at).getTime()<3*60*1000) {
+    const w=el('div','working'); w.append(avatar(agentName||'Agent',true),el('span','',(agentName||'Agent')+' is replying'),el('span','dots','')); list.append(w);
+  }
+  const foot=el('div','rc-foot');
+  const resolve=el('button','btn btn-sm',t.resolved?'Unresolve conversation':'Resolve conversation'); resolve.type='button';
+  resolve.onclick=async()=>{ resolve.disabled=true; try { await commentApi('PATCH','/api/comments/'+t.id,{resolved:!t.resolved}); shownResolved.delete(t.id); await loadThreads(true); } catch { resolve.disabled=false; } };
+  if(openReplies.has(t.id)) {
+    foot.classList.add('replying');
+    foot.append(editor('reply:'+t.id,{submitLabel:'Comment',autofocus:false,
+      onCancel:()=>{ openReplies.delete(t.id); rerenderThread(t); },
+      onSubmit:async body=>{ await commentApi('POST',`/api/comments/${t.id}/replies`,{body,author:me()}); openReplies.delete(t.id); await loadThreads(true); }}));
+  } else {
+    const reply=el('button','reply-fake','Reply...'); reply.type='button';
+    reply.onclick=()=>{ openReplies.add(t.id); rerenderThread(t); document.querySelector(`tr.thread-row[data-thread="${t.id}"] textarea`)?.focus(); };
+    const row=el('div','rc-foot-row'); row.append(avatar(me(),false),reply); foot.append(row);
+  }
+  const resolveRow=el('div','rc-resolve'); resolveRow.append(resolve);
+  box.append(foot,resolveRow);
+  return box;
+}
+function rerenderThread(t) {
+  for(const tr of document.querySelectorAll(`tr.thread-row[data-thread="${t.id}"]`)) tr.querySelector('.thread-wrap').replaceChildren(threadView(t));
+}
+// Put each thread under its line. Threads whose line isn't on screen (not expanded, or the line has
+// since changed) are listed above the file's diff with their line number, as GitHub does for outdated ones.
+function placeThreads(f,table) {
+  table.querySelectorAll('tr.thread-row').forEach(tr=>tr.remove());
+  table.parentElement?.parentElement?.querySelector(':scope > .detached-threads')?.remove();
+  const mine=threads.filter(t=>t.item && t.item.startsWith(f.path+':') && rangeOf(t.item,f.path));
+  const detached=[];
+  for(const t of mine) {
+    const range=rangeOf(t.item,f.path), key=range.end;
+    t.range=range;
+    const find=k=>table.querySelector(`td.src[data-key="${k}"]`) || table.querySelector(`td.src[data-alt="${k}"]`);
+    const td=find(key);
+    if(td){ const first=find(range.start)||td; t.ctx={path:f.path,original:rangeCells(first,td).map(c=>c.textContent.replace(/^\+/,'').trimEnd())}; }
+    if(!td){ detached.push([t,key]); continue; }
+    let after=td.closest('tr'); while(after.nextElementSibling?.matches('.thread-row,.new-comment-row')) after=after.nextElementSibling;
+    const [tr,cell]=commentRow(table,'thread-row'); tr.dataset.thread=t.id;
+    const wrap=el('div','thread-wrap'); wrap.append(threadView(t)); cell.append(wrap); after.after(tr);
+  }
+  f.detached=detached;
+  queueMicrotask(()=>{
+    const body=table.closest('details')?.querySelector(':scope > div:last-child');
+    if(!body || !detached.length) return;
+    const list=el('div','detached-threads');
+    for(const [t,key] of detached) {
+      const item=el('div','detached'), label=el('div','detached-label');
+      const range=rangeOf(t.item,f.path);
+      label.append(el('span','',range.start===range.end?(key[0]==='L'?'Original line ':'Line ')+key.slice(1):`Lines ${lineLabel(range.start)} to ${lineLabel(range.end)}`),el('span','outdated-label','Not shown'));
+      const wrap=el('div','thread-wrap'); wrap.dataset.thread=t.id; wrap.append(threadView(t));
+      item.append(label,wrap); list.append(item);
+    }
+    body.prepend(list);
+  });
+}
+async function loadThreads(force) {
+  try {
+    const [list,leases]=await Promise.all([commentApi('GET','/api/comments?doc='+encodeURIComponent(DOC)),commentApi('GET','/api/leases').catch(()=>({}))]);
+    agentName=(leases[GROUP]&&leases[GROUP].agent_author)||'';
+    const snap=JSON.stringify(list)+agentName+Math.floor(Date.now()/60000);
+    if(!force && snap===threadsSnap) return;
+    threadsSnap=snap; threads=list;
+    // Keep the reader's focus and unsent text across the update.
+    const active=document.activeElement, activeKey=active?.closest('tr.thread-row')?.dataset.thread, caret=active?.selectionStart;
+    for(const table of document.querySelectorAll('table.code')) {
+      const f=files.find(x=>x.path===table.dataset.path); if(f) placeThreads(f,table);
+    }
+    for(const [path,count] of Object.entries(threadCounts())) document.querySelectorAll(`.card .comment-count[data-path="${CSS.escape(path)}"]`).forEach(n=>{ n.hidden=!count; n.lastChild.textContent=count; });
+    if(activeKey){ const area=document.querySelector(`tr.thread-row[data-thread="${activeKey}"] textarea`); if(area){ area.focus(); if(caret!=null) area.setSelectionRange(caret,caret); } }
+  } catch {}
+}
+function threadCounts() {
+  const counts={};
+  for(const f of files) counts[f.path]=threads.filter(t=>!t.resolved && t.item?.startsWith(f.path+':')).length;
+  return counts;
+}
+setInterval(()=>loadThreads(false),4000);
+
+function counts(node,adds,dels) {
+  for (const [cls,sign,n,label] of [['plus','+',adds,' additions'],['minus','−',dels,' deletions']]) {
+    const span=el('span',cls,sign+n); span.title=n+label; node.append(span);
+  }
+}
+function card(f) {
+  const details=el('details','card'), summary=el('summary','file'), body=el('div');
+  details.id='file-'+f.id;
+  // GitHub's header: only the chevron collapses the file; the rest of the header does not toggle.
+  const chevron=el('button','header-icon chevron'); chevron.type='button';
+  chevron.append(octicon('chevron-down'),octicon('chevron-right'));
+  chevron.title='Toggle diff contents'; chevron.setAttribute('aria-label',chevron.title);
+  chevron.onclick=e=>{e.preventDefault(); e.stopPropagation(); details.open=!details.open;};
+  summary.onclick=e=>{ if(!e.target.closest('button,input,label,a')) e.preventDefault(); };
+  summary.append(chevron);
+  const canExpand=['modified','renamed'].includes(f.status) && !f.truncated && !f.binary;
+  if (canExpand) {
+    const expand=el('button','header-icon expand-all'); expand.type='button';
+    expand.append(octicon(f.allExpanded?'fold':'unfold'));
+    expand.title=f.allExpanded?'Collapse expanded lines':'Expand all'; expand.setAttribute('aria-label',expand.title);
+    expand.onclick=e=>{
+      e.preventDefault(); e.stopPropagation();
+      if(!details.open){ details.open=true; }
+      fill(); expandAll(f, body, expand);
+    };
+    summary.append(expand);
+  }
+  const total=f.adds+f.dels, stats=el('span','counts');
+  stats.append(el('span','total',String(total)));
+  const graph=el('span','diffstat'); graph.setAttribute('aria-hidden','true');
+  stats.title=f.adds+' additions & '+f.dels+' deletions';
+  const filled=Math.min(total,5), added=Math.round(filled*f.adds/(total||1));
+  for(let i=0;i<5;i++) graph.append(el('i',i<added?'added':i<filled?'removed':''));
+  stats.append(graph); summary.append(stats);
+  summary.append(el('span','name',f.oldPath && f.oldPath!==f.path ? f.oldPath+' → '+f.path : f.path));
+  const copy=el('button','header-icon copy-path'); copy.type='button'; copy.append(octicon('copy'));
+  copy.title='Copy file name to clipboard'; copy.setAttribute('aria-label',copy.title);
+  copy.onclick=e=>{
+    e.preventDefault(); e.stopPropagation();
+    const done=()=>{copy.replaceChildren(octicon('check')); copy.classList.add('copied'); setTimeout(()=>{copy.replaceChildren(octicon('copy')); copy.classList.remove('copied');},1500);};
+    try { navigator.clipboard.writeText(f.path).then(done,()=>{}); } catch {}
+  };
+  const talk=el('span','comment-count'); talk.dataset.path=f.path; talk.title='Open conversations';
+  talk.append(octicon('comment-discussion')||'',document.createTextNode(''));
+  const open=threads.filter(t=>!t.resolved && t.item?.startsWith(f.path+':')).length; talk.hidden=!open; talk.lastChild.textContent=open;
+  summary.append(copy, el('span','spacer'), talk);
+  const label=el('label','viewed-control'), check=el('input'); check.type='checkbox';
+  check.checked=viewed.has(f.key); check.disabled=f.truncated; label.title=f.truncated?'Cannot mark an incomplete patch as viewed':'Mark this version of the file as viewed';
+  label.append(check,document.createTextNode('Viewed')); label.onclick=e=>e.stopPropagation();
+  check.onchange=()=>{
+    if(check.checked) viewed.add(f.key); else viewed.delete(f.key);
+    try { localStorage.setItem(viewKey,JSON.stringify([...viewed])); } catch {}
+    const headerTop=summary.getBoundingClientRect().top;
+    details.open=!check.checked;
+    if(details.open){ expanded.add(f.path); fill(); } else expanded.delete(f.path);
+    // A sticky header can be thousands of lines below the file's start. Keep
+    // it under the pointer instead of jumping to an unrelated following file.
+    if(headerTop>=0 && headerTop<innerHeight) window.scrollBy(0,summary.getBoundingClientRect().top-headerTop);
+  };
+  summary.append(label); details.append(summary,body);
+  function fill() {
+    if (body.childElementCount) return;
+    if (f.truncated) body.append(el('div','note','Patch truncated. Only available changes are shown.'));
+    if (f.binary || !f.rows.length) body.append(el('div','note',f.binary?'Binary file · No text diff.':'No text patch available.'));
+    else body.append(tableFor(f));
+  }
+  if (expanded.has(f.path)) { details.open=true; fill(); }
+  details.addEventListener('toggle',()=>{
+    if (!details.isConnected) return;
+    if (details.open) { expanded.add(f.path); fill(); } else expanded.delete(f.path);
+  });
+  return details;
+}
+function fileTree(visible) {
+  fileTree.cleanup?.();
+  const links=new Map(), cards=$('cards'), nav=$('tree');
+  // A deleted file and a new directory can have the same basename.
+  function branch(){return {dirs:new Map(),leaves:[]};}
+  const tree=branch();
+  for(const f of visible){
+    const parts=f.path.split('/'),name=parts.pop();let parent=tree;
+    for(const part of parts){if(!parent.dirs.has(part))parent.dirs.set(part,branch());parent=parent.dirs.get(part);}
+    parent.leaves.push([name,f]);
+  }
+  let current,pinned,frame;
+  function select(link){
+    if(current===link)return;
+    current?.removeAttribute('aria-current');current=link;if(!link)return;
+    link.setAttribute('aria-current','location');
+    // Reveal the active row inside the sidebar without scrolling the document.
+    const row=link.getBoundingClientRect(),box=nav.getBoundingClientRect();
+    if(row.height && box.top>=0 && box.top<innerHeight){
+      if(row.top<box.top)nav.scrollTop+=row.top-box.top;
+      else if(row.bottom>box.bottom)nav.scrollTop+=row.bottom-box.bottom;
+    }
+  }
+  function navigate(e,f,link){
+    if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+    e.preventDefault();const d=$('file-'+f.id);
+    function align(){if(!d.isConnected)return;d.scrollIntoView({block:'start'});pinned={link,y:window.scrollY};select(link);}
+    // Wait for the lazy body before aligning; an empty card near the end
+    // otherwise clamps the scroll against a temporarily short document.
+    d.firstElementChild.focus({preventScroll:true});
+    if(d.open)align();else{d.addEventListener('toggle',align,{once:true});d.open=true;}
+  }
+  const compare=([a],[b])=>a.localeCompare(b,'en');
+  // GitHub's tree: a folder with a single subfolder and no files shows as one row ("src/requests").
+  const STATUS_ICON={added:'diff-added',untracked:'diff-added',deleted:'diff-removed',renamed:'diff-renamed'};
+  function row(level){ const r=el('span','tree-row'); r.style.setProperty('--level',level); return r; }
+  function list(parent,level=1){
+    const ul=el('ul');
+    for(let [name,child] of [...parent.dirs].sort(compare)){
+      while(child.dirs.size===1 && !child.leaves.length){ const [[n,c]]=[...child.dirs]; name+='/'+n; child=c; }
+      const li=el('li'),dir=el('details'),summary=el('summary','tree-item');dir.open=true;
+      const r=row(level), toggle=el('span','tree-toggle'), visual=el('span','tree-visual folder');
+      toggle.append(octicon('chevron-down',12),octicon('chevron-right',12));
+      visual.append(octicon('file-directory-open-fill'),octicon('file-directory-fill'));
+      r.append(toggle,visual,el('span','tree-name',name)); summary.append(r);
+      dir.append(summary,list(child,level+1));li.append(dir);ul.append(li);
+    }
+    for(const [name,f] of parent.leaves.sort(compare)){
+      const li=el('li'),link=el('a','tree-item'),r=row(level),visual=el('span','tree-visual');
+      const status=el('span','tree-status '+f.status);status.append(octicon(STATUS_ICON[f.status]||'diff-modified'));
+      visual.append(octicon('file'));
+      link.title=f.path+' · '+f.status;link.setAttribute('aria-label',link.title);
+      link.href='#file-'+f.id;r.append(el('span','tree-toggle'),visual,el('span','tree-name',name),status);link.append(r);
+      links.set('file-'+f.id,link);
+      link.addEventListener('click',e=>navigate(e,f,link));li.append(link);ul.append(li);
+    }
+    return ul;
+  }
+  function update(){
+    frame=0;if(pinned && pinned.y===window.scrollY)return;pinned=null;
+    const nodes=cards.children;let lo=0,hi=nodes.length;
+    while(lo<hi){const mid=(lo+hi)>>>1;if(nodes[mid].getBoundingClientRect().top<=1)lo=mid+1;else hi=mid;}
+    const atEnd=window.scrollY>0 && Math.ceil(window.scrollY+innerHeight)>=document.documentElement.scrollHeight;
+    select(links.get(nodes[atEnd?nodes.length-1:Math.max(0,lo-1)]?.id));
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(update);}
+  function beforeCollapse(event){
+    const header=event.target.closest('summary.file');
+    if(!header || event.target.closest('button,input,label,a'))return;
+    const d=header.parentElement,top=header.getBoundingClientRect().top;
+    if(d.open && top>=0 && d.getBoundingClientRect().top<0){
+      d.addEventListener('toggle',()=>{if(!d.open)window.scrollBy(0,header.getBoundingClientRect().top-top);},{once:true});
+    }
+  }
+  cards.addEventListener('click',beforeCollapse);
+  const observer=new ResizeObserver(schedule);observer.observe(cards);
+  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);
+  fileTree.cleanup=()=>{cards.removeEventListener('click',beforeCollapse);observer.disconnect();cancelAnimationFrame(frame);window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);};
+  schedule();return list(tree);
+}
+function render() {
+  const q=$('filter').value.trim().toLowerCase();
+  const visible=files.filter(f=>[f.path,f.oldPath || ''].some(p=>p.toLowerCase().includes(q)));
+  $('stats').replaceChildren(el('strong','',files.length+' changed file'+(files.length===1?'':'s')));
+  counts($('stats'),files.reduce((n,f)=>n+f.adds,0),files.reduce((n,f)=>n+f.dels,0));
+  if(q) $('stats').append(el('span','subtle',visible.length+' shown'));
+  const msg=[problem || (!files.length?(TARGET==='local'?'No local changes to display.':'No changes to display.'):!visible.length?'No paths match this filter.':''),limited?'Diff truncated. Totals reflect available patch lines only.':''].filter(Boolean).join(' ');
+  $('notice').textContent=msg; $('notice').hidden=!msg; $('announcement').textContent=msg || visible.length+' changed files shown.';
+  $('tree').replaceChildren(fileTree(visible)); $('cards').replaceChildren(...visible.map(card));
+}
+for (const id of ['unified','split']) $(id).onclick=()=>{
+  split=id==='split'; $('unified').setAttribute('aria-pressed',String(!split)); $('split').setAttribute('aria-pressed',String(split)); render();
+};
+$('filter').oninput=render;
+async function refresh() {
+  $('refresh').disabled=true; $('announcement').textContent='Loading local changes';
+  try {
+    const response=await fetch('/api/local-diff'+(TARGET_QUERY?'?'+TARGET_QUERY:''),{cache:'no-store',headers:{Accept:'application/json'}});
+    const data=await response.json().catch(()=>null);
+    if (!response.ok || !Array.isArray(data?.files)) throw new Error(typeof data?.error==='string'?data.error:'Check that the local server is running in a Git repository.');
+    const previous=new Map(files.map(f=>[f.path,f.key]));
+    files=await Promise.all(data.files.map(async(f,id)=>({...f,id,key:await patchKey(f),...parsePatch(f.binary?'':f.patch)})));
+    viewKey='am.viewed.v1:'+data.repoKey+':'+data.branch+(TARGET==='local'?'':':'+TARGET);
+    const t=data.target||{};
+    document.title=(t.kind==='branch'?t.name+' · ':'')+'Files changed';
+    try { viewed=new Set(JSON.parse(localStorage.getItem(viewKey)||'[]')); } catch { viewed=new Set(); }
+    fullRequest=null; fullFiles.clear();
+    expanded=new Set(files.filter(f=>!viewed.has(f.key) && (previous.get(f.path)!==f.key || expanded.has(f.path))).map(f=>f.path)); limited=Boolean(data.truncated || files.some(f=>f.truncated)); problem='';
+    $('branch').textContent=data.branch || ''; $('branch').hidden=!data.branch;
+  } catch(err) {
+    files=[]; limited=false; problem='Unable to load local diff. '+err.message; $('branch').hidden=true;
+  } finally { $('refresh').disabled=false; await loadThreads(true); render(); }
+}
+$('refresh').onclick=refresh; refresh();
+</script></body></html>

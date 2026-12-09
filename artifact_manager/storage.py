@@ -27,6 +27,11 @@ class Comments:
                 if name not in columns:
                     db.execute(f"ALTER TABLE comments ADD COLUMN {name} {kind}")
             db.execute("CREATE INDEX IF NOT EXISTS comments_page ON comments(page)")
+            db.execute("""CREATE TABLE IF NOT EXISTS reactions (
+                comment_id TEXT NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+                emoji TEXT NOT NULL, author TEXT NOT NULL,
+                PRIMARY KEY (comment_id, emoji, author)
+            )""")
             db.execute("""CREATE TABLE IF NOT EXISTS review_items (
                 page TEXT NOT NULL, id TEXT NOT NULL, status TEXT NOT NULL, updated_at TEXT NOT NULL,
                 PRIMARY KEY (page, id)
@@ -44,6 +49,12 @@ class Comments:
         for flag in ("resolved", "agent", "addressed"):
             result[flag] = bool(result[flag])
         return result
+
+    def pages(self, prefix):
+        """Store keys of pages with comments that start with `prefix`."""
+        with closing(self._connect()) as db:
+            return [row[0] for row in db.execute(
+                "SELECT DISTINCT page FROM comments WHERE substr(page, 1, ?) = ? ORDER BY page", (len(prefix), prefix))]
 
     def list(self, page):
         with closing(self._connect()) as db:
@@ -66,6 +77,33 @@ class Comments:
                  comment["quote"], comment["item"], start, datetime.now(timezone.utc).isoformat(),
                  bool(comment.get("agent"))))
             return self._record(db.execute("SELECT * FROM comments WHERE id=?", (key,)).fetchone())
+
+    @staticmethod
+    def _reactions(db, page):
+        result = {}
+        for key, emoji, author in db.execute("""SELECT r.comment_id, r.emoji, r.author
+                FROM comments c JOIN reactions r ON r.comment_id=c.id
+                WHERE c.page=? ORDER BY r.comment_id, r.emoji, r.author""", (page,)):
+            result.setdefault(key, {}).setdefault(emoji, []).append(author)
+        return result
+
+    def reactions(self, page):
+        with closing(self._connect()) as db:
+            return self._reactions(db, page)
+
+    def toggle_reaction(self, page, key, emoji, author):
+        if emoji not in ('👍', '❤️', '🎉', '👀'):
+            raise ValueError('invalid emoji')
+        with closing(self._connect()) as db, db:
+            # Serialize the lookup and toggle with other writers (including thread deletion).
+            db.execute('BEGIN IMMEDIATE')
+            if not db.execute('SELECT 1 FROM comments WHERE page=? AND id=?', (page, key)).fetchone():
+                raise LookupError('comment not found on this page')
+            reaction = (key, emoji, author)
+            removed = db.execute('DELETE FROM reactions WHERE comment_id=? AND emoji=? AND author=?', reaction)
+            if not removed.rowcount:
+                db.execute('INSERT INTO reactions(comment_id, emoji, author) VALUES(?,?,?)', reaction)
+            return self._reactions(db, page)
 
     def item_states(self, page):
         with closing(self._connect()) as db:

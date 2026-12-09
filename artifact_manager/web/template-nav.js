@@ -1,4 +1,6 @@
 /* Overlay page list for templates without their own page sidebar.
+   With data-diff-targets (the GitHub diff page), it also lists what that page can review: each
+   worktree's uncommitted changes and each branch against the base branch, from /api/local-diff/targets.
    The server adds <script src="/template-nav.js" data-template="…" data-page="…">. A button in the
    top-left corner opens a left sidebar listing the template's pages. It renders in a shadow root, so
    the page's styles and this list's styles never meet. */
@@ -6,6 +8,9 @@
   "use strict";
   var script = document.currentScript;
   var TEMPLATE = script.getAttribute("data-template"), PAGE = script.getAttribute("data-page");
+  var DIFF_TARGETS = script.hasAttribute("data-diff-targets");
+  // data-mount: a selector for an element to hold the button inline, instead of the top-left corner.
+  var MOUNT = script.getAttribute("data-mount");
   var DOC_ICON = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 1.5h5.2L13 5.3V13a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 13V3a1.5 1.5 0 0 1 1-1.5Zm5 .9V5a.8.8 0 0 0 .8.8h2.6M5.5 8.5h5M5.5 11h3.5' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")";
   // Mask for the glass: fully present for `hold` px, then fading to nothing at `end` px along a
   // smootherstep curve sampled at many stops, so the fade has no bands or kinks.
@@ -28,6 +33,8 @@
     "width:30px;height:30px;padding:0;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--subtle);",
     "box-shadow:0 1px 2px #091e4214;cursor:pointer}",
     ".open-btn:hover{background:var(--side);color:var(--text)}",
+    ":host(.inline){display:inline-flex;vertical-align:middle}",
+    ":host(.inline) .open-btn{position:static;width:32px;height:32px;box-shadow:none}",
     ".open-btn:focus-visible,a:focus-visible,.close:focus-visible{outline:2px solid var(--on);outline-offset:2px}",
     ".open-btn svg,.close svg{width:16px;height:16px}",
     // Clicking anywhere outside the list closes it.
@@ -58,6 +65,15 @@
     "a.on{background:var(--on-bg);color:var(--on);font-weight:500;box-shadow:inset 2px 0 0 var(--on)}",
     "a.on::before{opacity:1}",
     "a span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    "a.target{align-items:flex-start}",
+    "a.target::before{content:'';flex:none;width:16px;height:16px;margin-top:2px;background:currentColor;opacity:.75;",
+    "-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}",
+    "a.target.on::before{opacity:1}",
+    ".target-text{display:flex;flex-direction:column;min-width:0}",
+    ".target-text span{display:block}",
+    ".target-meta{font-size:12px;font-weight:400;color:var(--faint)}",
+    "a.on .target-meta{color:inherit;opacity:.8}",
+    "nav + nav{margin-top:8px}",
     ".foot{padding:10px 8px}",
     ".empty{padding:6px 16px;color:var(--faint)}"
   ].join("");
@@ -84,12 +100,22 @@
   var closeBtn = el("button", { class: "close", type: "button", "aria-label": "Close pages", html: ICON_CLOSE });
   var list = el("nav", { "aria-label": "Pages in this template" });
   var glass = el("div", { class: "glass" });
-  var panel = el("aside", { class: "panel", id: "am-pages", role: "dialog", "aria-modal": "true", "aria-label": "Pages" }, [
-    el("div", { class: "head" }, [title, closeBtn]),
-    el("div", { class: "label", text: "Pages" }),
-    list,
-    el("div", { class: "foot" }, [el("a", { href: "/", text: "← All templates" })])
-  ]);
+  var worktrees = el("nav", { "aria-label": "Uncommitted changes by worktree" });
+  var branches = el("nav", { "aria-label": "Branches" });
+  var panel = el("aside", { class: "panel", id: "am-pages", role: "dialog", "aria-modal": "true", "aria-label": "Pages" },
+    (DIFF_TARGETS ? [
+      el("div", { class: "head" }, [title, closeBtn]),
+      worktrees, branches
+    ] : [
+      el("div", { class: "head" }, [title, closeBtn]),
+      el("div", { class: "label", text: "Pages" }),
+      list
+    ]).concat([el("div", { class: "foot" }, [el("a", { href: "/", text: "← All templates" })])]));
+  if (DIFF_TARGETS) {
+    panel.querySelectorAll("nav").forEach(function (n) { n.style.flex = "none"; });
+    openBtn.title = "Worktrees and branches";
+    openBtn.setAttribute("aria-label", "Show worktrees and branches");
+  }
   var scrim = el("div", { class: "scrim" });
   root.appendChild(openBtn);
   root.appendChild(scrim);
@@ -119,6 +145,43 @@
   if (media.addEventListener) media.addEventListener("change", applyTheme);
   new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
+  // Octicons file-directory and git-branch, as masks.
+  function maskIcon(path) {
+    return "url(\"data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='" + path + "'/></svg>") + "\")";
+  }
+  var ICON_WORKTREE = maskIcon("M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z");
+  var ICON_BRANCH = maskIcon("M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z");
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function loadTargets() {
+    var current = new URLSearchParams(location.search).get("target") || "local";
+    fetch("/api/local-diff/targets", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error();
+      return r.json();
+    }).then(function (data) {
+      worktrees.textContent = ""; branches.textContent = "";
+      data.targets.forEach(function (t) {
+        var meta = t.kind === "uncommitted"
+          ? [t.branch || "detached HEAD", t.changes == null ? "" : t.changes ? plural(t.changes, "changed file", "changed files") : "no changes"]
+          : [t.commits == null ? "" : t.name === data.base ? "base branch" : plural(t.commits, "commit", "commits") + " ahead",
+             t.path ? "checked out" : ""];
+        var a = el("a", { class: "target", href: location.pathname + (t.id === "local" ? "" : "?target=" + encodeURIComponent(t.id)),
+                          title: t.kind === "uncommitted" ? "Uncommitted changes in " + t.name : t.name + (data.base ? " compared with " + data.base : "") },
+                   [el("div", { class: "target-text" }, [el("span", { text: t.name }),
+                                                          el("span", { class: "target-meta", text: meta.filter(Boolean).join(" · ") })])]);
+        a.style.setProperty("--icon", t.kind === "uncommitted" ? ICON_WORKTREE : ICON_BRANCH);
+        if (t.id === current) { a.classList.add("on"); a.setAttribute("aria-current", "page"); }
+        (t.kind === "uncommitted" ? worktrees : branches).appendChild(a);
+      });
+    }).catch(function () {
+      worktrees.textContent = "";
+      worktrees.appendChild(el("div", { class: "empty", text: "Couldn't load worktrees and branches." }));
+    });
+  }
+  if (DIFF_TARGETS) {
+    loadTargets();
+    openBtn.addEventListener("click", loadTargets);
+  }
+
   fetch("/api/catalog", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (catalog) {
     var template = catalog.templates.filter(function (t) { return t.id === TEMPLATE; })[0];
     if (!template) return;
@@ -134,5 +197,7 @@
     list.appendChild(el("div", { class: "empty", text: "Couldn't load the pages." }));
   });
 
-  (document.body || document.documentElement).appendChild(host);
+  var mount = MOUNT && document.querySelector(MOUNT);
+  if (mount) { host.classList.add("inline"); mount.appendChild(host); }
+  else (document.body || document.documentElement).appendChild(host);
 })();

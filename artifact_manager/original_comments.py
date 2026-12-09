@@ -80,7 +80,7 @@ def _comments(handler, method, root, query, comments, docs):
             if type(data.get("addressed")) is bool:
                 fields["addressed"] = data["addressed"]
             if "item" in data:
-                fields["item"] = text_field(data, "item", 80)
+                fields["item"] = text_field(data, "item", 600)
             if type(data.get("working")) is bool:
                 fields["working_at"] = _now() if data["working"] else None
                 fields["working_author"] = text_field(data, "working_author", 80) if data["working"] else None
@@ -98,7 +98,7 @@ def _comments(handler, method, root, query, comments, docs):
     parent = text_field(data, "parent_id", 32)
     if parent and (not root or parent == root or owners.get(parent) != root):
         raise ValueError("parent_id must be a reply on this comment")
-    quote, item = text_field(data, "quote", 2000), text_field(data, "item", 80)
+    quote, item = text_field(data, "quote", 2000), text_field(data, "item", 600)
     if sum(bool(target) for target in (root, quote, item)) > 1:
         raise ValueError("choose one comment target")
     author = text_field(data, "author", 80) or "Reviewer"
@@ -153,6 +153,25 @@ class Leases:
                          "previous": held["session"] if held and held["session"] != session else None}
 
 
+def _reactions(handler, method, query, comments, docs):
+    from .server import text_field
+
+    data = handler._payload() if method == 'POST' else {}
+    doc = data.get('doc') if method == 'POST' else query.get('doc', [None])[0]
+    if not isinstance(doc, str) or not doc.strip():
+        raise ValueError('doc is required')
+    page = docs[_doc(docs, doc)]
+    if method == 'GET':
+        return 200, comments.reactions(page)
+    key = data.get('id')
+    if not isinstance(key, str) or not re.fullmatch(r'[0-9a-f]{32}', key):
+        raise ValueError('invalid comment id')
+    author = text_field(data, 'author', 80)
+    if not author:
+        raise ValueError('author is required')
+    return 200, comments.toggle_reaction(page, key, data.get('emoji'), author)
+
+
 def _items(handler, method, query, comments, docs):
     if method == "GET":
         if "doc" not in query:
@@ -168,7 +187,9 @@ def _items(handler, method, query, comments, docs):
 
 def handle(handler, method, path, query, comments, pages, leases):
     if path == "/api/items" and method in ("GET", "PATCH"):
-        serve = lambda: _items(handler, method, query, comments, pages.doc_keys())
+        serve = lambda: _items(handler, method, query, comments, pages.doc_keys(comments))
+    elif path == "/api/reactions" and method in ("GET", "POST"):
+        serve = lambda: _reactions(handler, method, query, comments, pages.doc_keys(comments))
     elif path == "/api/leases" and method in ("GET", "POST", "DELETE"):
         serve = lambda: leases.serve(handler, method, query)
     else:
@@ -179,7 +200,7 @@ def handle(handler, method, path, query, comments, pages, leases):
         methods = ("POST",) if replies else ("PATCH", "DELETE") if root else ("GET", "POST")
         if method not in methods:
             return False
-        serve = lambda: _comments(handler, method, root, query, comments, pages.doc_keys())
+        serve = lambda: _comments(handler, method, root, query, comments, pages.doc_keys(comments))
     try:
         status, result = serve()
     except ValueError as error:

@@ -11,7 +11,7 @@ import sys
 import tempfile
 import threading
 
-from PIL import Image
+from PIL import Image, ImageChops
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -114,7 +114,16 @@ def check(browser, base, reference_html):
                 extra.evaluate('b => b.style.visibility = "hidden"')
             for full in (False, True):
                 shots = [png(page.screenshot(full_page=full, animations='disabled'), width) for page in (reference, actual)]
-                assert shots[0].size == shots[1].size and shots[0].tobytes() == shots[1].tobytes(), (scheme, name, full)
+                # Chromium's rendering jitters between captures, even of the same page: colours by 1-2/255,
+                # and now and then a single antialiased pixel. A real difference changes many pixels.
+                same_pixels = shots[0].size == shots[1].size and sum(
+                    ImageChops.difference(*shots).convert('L').point(lambda v: 1 if v > 2 else 0).histogram()[1:]) <= 4
+                if not same_pixels and os.getenv('DESIGN_SHOTS'):
+                    diff = ImageChops.difference(*shots)
+                    print('DIFF', scheme, name, full, diff.getbbox(), max(diff.getextrema(), key=lambda e: e[1]))
+                    for label, shot in zip(('ref', 'app'), shots):
+                        shot.save(Path(os.environ['DESIGN_SHOTS']) / f'{scheme}-{name}-{full}-{label}.png')
+                assert same_pixels, (scheme, name, full)
             for extra in (toggle, nav):
                 extra.evaluate('b => b.style.visibility = ""')
 

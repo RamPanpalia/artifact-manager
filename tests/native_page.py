@@ -95,10 +95,27 @@ def check(browser, base):
     card = actual.locator('.c-card').filter(has_text='Check this heading')
     card.get_by_role('button', name='Reply', exact=True).click()
     box = card.locator('.c-replybox.open')
-    box.locator('textarea').fill('Checked it')
+    actual.set_viewport_size({'width': 1440, 'height': 640})
+    area = box.locator('textarea')
+    area.fill('A longer reply\n' * 35)  # grows past the textarea's height cap
+    area.press('End')
+    area.press('x')
+    expect(area).to_be_focused()
+    actual.wait_for_function('''() => {
+      const a = document.activeElement;
+      return a.getBoundingClientRect().bottom <= document.querySelector('.c-compose').getBoundingClientRect().top &&
+        a.scrollHeight - a.clientHeight - a.scrollTop <= 2;
+    }''', timeout=3500)
+    area.fill('Checked it')
     box.get_by_role('button', name='Reply', exact=True).click()
     expect(card.locator('.c-reply .c-body')).to_have_text('Checked it')
+    reaction = card.locator('.c-reply').get_by_role('button', name='React 👍', exact=True)
+    reaction.click()
+    expect(reaction).to_have_text('👍 1')
     actual.reload()
+    expect(reaction).to_have_attribute('aria-pressed', 'true')
+    reaction.click()
+    expect(reaction).to_have_attribute('aria-pressed', 'false')
     expect(actual.locator('mark.ic-mark')).to_have_text('Heading')
     expect(card.locator('.c-reply .c-body')).to_have_text('Checked it')
 

@@ -2,6 +2,7 @@
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import sqlite3
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from . import original_comments, viewer
 
@@ -15,7 +16,8 @@ def text_field(data, key, size):
     return value.strip() or None
 
 
-def make_server(port, catalog, comments):
+def make_server(port, catalog, comments, repo=None):
+    repo = Path(repo or Path.cwd()).resolve()
     pages = viewer.Pages(catalog)
     leases = original_comments.Leases()
 
@@ -58,7 +60,24 @@ def make_server(port, catalog, comments):
                 if original_comments.handle(self, method, path, query, comments, pages, leases):
                     return
                 if method == "GET":
-                    if viewer.serve(self, path, query, pages):
+                    if path in ('/api/local-diff', '/api/local-diff/targets'):
+                        # Only targets the server lists itself (worktrees and branches of the configured
+                        # repository); the page never passes a path.
+                        allowed = (set(query) <= {'context', 'target'} and query.get('context', ['full']) == ['full']
+                                   and len(query.get('target', ['local'])) == 1)
+                        if self.headers.get('Sec-Fetch-Site') == 'cross-site' or not allowed:
+                            return self._json(403, {'error': 'Use the configured local repository'})
+                        from . import local_diff
+                        if path.endswith('/targets'):
+                            return self._json(200, local_diff.targets(repo))
+                        try:
+                            return self._json(200, local_diff.snapshot_target(
+                                repo, query.get('target', ['local'])[0], full_context='context' in query))
+                        except LookupError as error:
+                            return self._json(404, {'error': str(error)})
+                        except ValueError as error:
+                            return self._json(409, {'error': str(error)})
+                    if viewer.serve(self, path, query, pages, comments):
                         return
                     if path == "/api/catalog":
                         return self._json(200, catalog.listing())

@@ -27,7 +27,9 @@ The home page lists the templates; pick one to see its pages. The bundled sample
 - **artifact-template-1:** a general sectioned document (the original design doc template), with section navigation, version switcher, and reading progress.
 - **PR review:** one page per PR. On your own PR, each item is an Issue and a Fix; on someone else's, a review comment with an optional suggestion. Each item has Copy, Resolve, Ignore, and Comment.
 
-Every page has the comments panel on the right: select text and use the **Comment** button beside it, or, on a PR review, a card's **Comment** button. Templates without their own page sidebar get a button in the top-left corner that lists the template's pages. See [template authoring](docs/templates.md) to add your own.
+- **GitHub diff:** open [Local changes](http://127.0.0.1:8877/pages/github-diff/local.html) to review the checkout where you started the server, or specify `--repo PATH`. Its ☰ menu switches to another worktree's uncommitted changes or to a branch compared with `main`. This read-only view needs Git on PATH; no GitHub credentials or network access are needed.
+
+Document review pages have the comments panel on the right: select text and use the **Comment** button beside it, or, on a PR review, a card's **Comment** button. Templates without their own page sidebar get a button in the top-left corner that lists the template's pages. See [template authoring](docs/templates.md) to add your own.
 
 ## Use it with your coding agent
 

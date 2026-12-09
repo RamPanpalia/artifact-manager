@@ -59,7 +59,22 @@ artifact-manager comment status <doc> <open|requested|changed|resolved|ignored> 
 artifact-manager comment items <doc>
 ```
 
-## 5. Create a page
+## 5. GitHub diff pages (line comments on local changes)
+
+The GitHub diff page (`/pages/github-diff/local.html`) shows local changes in the repository the server was started in, and the user comments on lines the way they do on a GitHub pull request. The menu button beside its heading lists what it can show: each worktree's uncommitted changes, and each branch compared with the base branch (`main` or `master`). Each of these views has its own comments. Their group is "GitHub diff", and their comments arrive as:
+
+```text
+NEW COMMENT [github-diff--local] id=... by <user> on 'item <path>:R<n>': <text>
+NEW COMMENT [github-diff--local@br.feature~retry] id=... by <user> on 'item <path>:R<n>': <text>
+```
+
+- The part after `@` says which view the comment was made on. No `@`: the uncommitted changes of the server's own checkout. `wt.<folder>`: the uncommitted changes of that worktree. `br.<branch>` (with `/` written as `~`): that branch against the base. `curl -s http://127.0.0.1:8877/api/local-diff/targets` lists every view with its `id` and its `path`, the folder to edit (a branch has a path only while it is checked out). Edit files in that folder, not in your own checkout; if a branch isn't checked out anywhere, say so in the thread instead of switching branches.
+- `<path>` is relative to the repository root. `R<n>` is line `n` of the file as it is now; `L<n>` is line `n` of the committed version (a removed line). A comment on several lines has a range, `R38-R41` (lines 38 to 41 of the current file) or `L37-R39` (from old line 37 to new line 39).
+- Comments are GitHub-flavoured markdown. A ```` ```suggestion ```` block is the exact replacement the user proposes for the commented lines: apply it as written unless it is wrong, and say so in the thread if it is.
+- Treat each comment as review feedback on that line: answer questions in the thread; for a clear request, change the file in the working tree, then reply with what you changed and mark the comment addressed. The user sees your change after pressing Refresh on the page.
+- Don't stage, commit, or push unless the user asks; the page only shows the working tree.
+
+## 6. Create a page
 
 Pages live in template folders under the workspace, `~/.artifact-manager/templates/` by default (`artifact-manager guide` prints the paths on this machine). To make a page:
 
