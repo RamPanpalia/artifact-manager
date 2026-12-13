@@ -96,6 +96,11 @@ def _comments(handler, method, root, query, comments, docs):
     if not body:
         raise ValueError("comment text is required")
     parent = text_field(data, "parent_id", 32)
+    reply_to = text_field(data, "reply_to", 32)
+    if reply_to:
+        if parent or not root or owners.get(reply_to) != root or data.get("agent") is not True:
+            raise ValueError("reply_to must identify a comment in this thread for an agent reply")
+        parent = reply_to if reply_to != root else ""
     if parent and (not root or parent == root or owners.get(parent) != root):
         raise ValueError("parent_id must be a reply on this comment")
     quote, item = text_field(data, "quote", 2000), text_field(data, "item", 600)
@@ -104,10 +109,12 @@ def _comments(handler, method, root, query, comments, docs):
     author = text_field(data, "author", 80) or "Reviewer"
     agent = data.get("agent") is True or author == "Claude"
     row = comments.add(docs[doc], dict(body=body, author=author, agent=agent,
-                                       parent=parent or root, quote=quote, item=item, start=data.get("start")))
+                                       parent=parent or root, quote=quote, item=item, start=data.get("start")),
+                       reply_once_in=root if reply_to else None)
     # Like the original server: a human message starts the "is replying" indicator; an agent's ends it.
     thread_id = root or row["id"]
-    comments.update_thread(docs[doc], thread_id, working_at=None if agent else _now(), working_author=None)
+    if not reply_to:
+        comments.update_thread(docs[doc], thread_id, working_at=None if agent else _now(), working_author=None)
     return 201, _threads(comments, docs, doc)[0][thread_id]
 
 

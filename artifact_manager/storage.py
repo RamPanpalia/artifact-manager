@@ -61,11 +61,25 @@ class Comments:
             return [self._record(row) for row in db.execute(
                 "SELECT * FROM comments WHERE page=? ORDER BY rowid", (page,))]
 
-    def add(self, page, comment):
+    def add(self, page, comment, *, reply_once_in=None):
         start = comment.get('start')
         if start is not None and (type(start) is not int or not 0 <= start < 2**63 or not comment['quote']):
             raise ValueError('start must be a nonnegative SQLite integer on an inline comment')
         with closing(self._connect()) as db, db:
+            if reply_once_in:
+                db.execute("BEGIN IMMEDIATE")
+                parent = db.execute("SELECT agent FROM comments WHERE page=? AND id=?",
+                                    (page, comment["parent"])).fetchone()
+                if not parent or parent["agent"]:
+                    raise ValueError("reply target must be a human comment")
+                existing = db.execute("SELECT * FROM comments WHERE page=? AND parent=? AND agent=1 ORDER BY rowid",
+                                      (page, comment["parent"])).fetchone()
+                if existing:
+                    return self._record(existing)
+                root = db.execute("SELECT resolved FROM comments WHERE page=? AND id=? AND parent IS NULL",
+                                  (page, reply_once_in)).fetchone()
+                if not root or root["resolved"]:
+                    raise ValueError("reply target must be in an open thread")
             if comment["parent"] and not db.execute(
                 "SELECT 1 FROM comments WHERE page=? AND id=?", (page, comment["parent"])
             ).fetchone():
@@ -76,6 +90,9 @@ class Comments:
                 (key, page, comment["parent"], comment["author"], comment["body"],
                  comment["quote"], comment["item"], start, datetime.now(timezone.utc).isoformat(),
                  bool(comment.get("agent"))))
+            if reply_once_in:
+                db.execute("UPDATE comments SET working_at=NULL, working_author=NULL WHERE page=? AND id=?",
+                           (page, reply_once_in))
             return self._record(db.execute("SELECT * FROM comments WHERE id=?", (key,)).fetchone())
 
     @staticmethod

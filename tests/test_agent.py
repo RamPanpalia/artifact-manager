@@ -1,4 +1,5 @@
 """The agent commands (artifact-manager watch / comment) against a running server, as separate processes."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -104,6 +105,22 @@ class AgentCommandTests(unittest.TestCase):
                                  'no-such-page'], capture_output=True, text=True, env=self.env, timeout=30)
         self.assertEqual(result.returncode, 1)
         self.assertIn('error 404', result.stderr)
+
+    def test_reply_to_exact_comment_is_idempotent(self):
+        thread = self.api('/api/comments', 'POST', {'doc': 'sample', 'body': 'Question'})
+        path = f"/api/comments/{thread['id']}/replies"
+        first = self.api(path, 'POST', {'body': 'First follow-up'})['replies'][-1]
+        second = self.api(path, 'POST', {'body': 'Second follow-up'})['replies'][-1]
+        command = ('comment', '--port', self.port, 'reply', thread['id'], '--author', 'Codex',
+                   '--to-comment', first['id'], '--', 'Answer')
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            requests = [pool.submit(self.cli, *command) for _ in range(2)]
+            for request in requests:
+                request.result()
+        saved, = self.api('/api/comments?doc=sample')
+        first_reply, second_reply, answer = saved['replies']
+        self.assertEqual((first_reply['id'], second_reply['id']), (first['id'], second['id']))
+        self.assertEqual((answer['parent_id'], answer['author'], answer['body']), (first['id'], 'Codex', 'Answer'))
 
 
 if __name__ == '__main__':

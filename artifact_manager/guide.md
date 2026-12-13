@@ -25,6 +25,32 @@ artifact-manager watch --group "<group>" --session <id>
 - Only one session answers a group. `GROUP HELD ... by session X` means another session has it: tell the user, and pass `--take-over` only if they want you to take it. `LOST ...` means another session took over: stop replying on that group.
 - If a watch has been quiet for hours, say so and offer to stop rather than restarting it forever.
 
+### Watch from an existing Codex conversation
+
+When the user asks for comments to wake an idle Codex conversation, use its exact thread UUID:
+
+```sh
+artifact-manager watch --group "<group>" --codex-thread "<thread-uuid>"
+```
+
+The ID is the UUID in the current conversation's `codex://threads/<thread-uuid>` link. Confirm the
+thread is the conversation the user selected for monitoring. This option uses the local Codex
+App Server control socket (under `CODEX_HOME`, or `~/.codex`) and PowerShell 7 (`pwsh` on PATH).
+The selected conversation must be open on that App Server. Use the regular `watch` command when
+the Codex client does not expose that connection.
+
+Keep the watcher process running while the user wants feedback delivered. It starts a turn only
+when the selected conversation is idle. It sends a short, untrusted comment preview plus its IDs
+and port to that conversation. The session reads any additional context, posts the reply, and
+reports back in chat. Stop the watcher to stop waking the session.
+
+Use an exact target to answer a delivered comment. The CLI skips an agent reply already saved
+under that target. For a page comment, pass its ID as both the thread and comment ID.
+
+```sh
+artifact-manager comment reply <thread-id> --to-comment <comment-id> --author Codex -- "<reply>"
+```
+
 ## 3. Handle each comment
 
 - **A question gets an answer, not an edit.** Answer briefly in the thread. If the answer suggests a change, propose it in the same reply and wait.

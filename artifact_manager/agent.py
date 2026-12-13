@@ -23,6 +23,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 
 DEFAULT_PORT = int(os.environ.get("PORT", "8877"))
 RENEW_EVERY = 10  # seconds between lease renewals; the server drops a lease after 60
@@ -110,10 +111,10 @@ def events(comments, docs):
     return out, pending
 
 
-def watch(client, group, session, take_over, once=False):
+def watch(client, group, session, take_over, once=False, codex=None):
     def claim(force):
         return client.call("POST", "/api/leases", {"group": group, "session": session, "take_over": force,
-                                                  "agent_author": agent_author()})
+                                                  "agent_author": "Codex" if codex else agent_author()})
 
     def release(*_):
         try:
@@ -142,18 +143,22 @@ def watch(client, group, session, take_over, once=False):
                     sys.exit(3)
                 renewed = time.time()
             docs = {p["doc"] for p in client.call("GET", "/api/pages")[1] if p["group"] == group}
-            current, pending = events(client.call("GET", "/api/comments")[1], docs)
+            comments = client.call("GET", "/api/comments")[1]
             if down:
                 print("server back up", flush=True)
                 down = False
-            if seen is None:
-                for key in pending:
-                    print("UNHANDLED " + current[key].replace("\n", " "), flush=True)
+            if codex:
+                codex.deliver(comments, docs)
             else:
-                for key, line in current.items():
-                    if key not in seen:
-                        print(line.replace("\n", " "), flush=True)
-            seen = set(current) | (seen or set())
+                current, pending = events(comments, docs)
+                if seen is None:
+                    for key in pending:
+                        print("UNHANDLED " + current[key].replace("\n", " "), flush=True)
+                else:
+                    for key, line in current.items():
+                        if key not in seen:
+                            print(line.replace("\n", " "), flush=True)
+                seen = set(current) | (seen or set())
             if once:
                 release()
         except SystemExit:
@@ -170,7 +175,9 @@ def watch(client, group, session, take_over, once=False):
 def comment(client, command, args):
     if command == "reply":
         cid, text = args.id, args.text
-        body = {"author": agent_author(), "agent": True, "body": text}
+        body = {"author": args.author or agent_author(), "agent": True, "body": text}
+        if args.to_comment:
+            body["reply_to"] = args.to_comment
         if args.to_latest:
             thread = [c for c in client.ok("GET", "/api/comments") if c["id"] == cid]
             mine = [r["id"] for r in thread[0]["replies"] if not is_agent(r)] if thread else []
@@ -212,6 +219,8 @@ def add_parsers(subparsers):
     w.add_argument("--list", action="store_true", help="list groups, their pages, unanswered comments and owner")
     w.add_argument("--once", action="store_true",
                    help="print what is waiting and exit (for agents that cannot stream a background process)")
+    w.add_argument("--codex-thread", metavar="ID",
+                   help="send comments to this existing local Codex conversation when it is idle (requires pwsh)")
     w.add_argument("--port", **port)
     w.set_defaults(run=run_watch)
 
@@ -222,7 +231,10 @@ def add_parsers(subparsers):
     reply = commands.add_parser("reply", help="reply to a comment as the agent")
     reply.add_argument("id")
     reply.add_argument("text")
-    reply.add_argument("--to-latest", action="store_true", help="nest the reply under the user's last reply")
+    target = reply.add_mutually_exclusive_group()
+    target.add_argument("--to-latest", action="store_true", help="nest the reply under the user's last reply")
+    target.add_argument("--to-comment", metavar="ID", help="answer this exact comment once (root or nested)")
+    reply.add_argument("--author", help="display name for the agent reply")
     for name, text in (("addressed", "mark a comment addressed"), ("resolve", "resolve a comment"),
                        ("working", "show the agent as working on a comment")):
         commands.add_parser(name, help=text).add_argument("id")
@@ -242,8 +254,23 @@ def add_parsers(subparsers):
 
 def run_watch(args, parser):
     client = Client(args.port)
+    if args.codex_thread and (args.list or args.once or not args.group):
+        parser.error("--codex-thread requires --group and cannot be combined with --list or --once")
     if args.list:
         return list_groups(client)
+    if args.codex_thread:
+        from .codex_watch import CodexWatch
+
+        try:
+            thread_id = str(uuid.UUID(args.codex_thread))
+        except ValueError:
+            parser.error("--codex-thread must be the UUID of an existing Codex conversation")
+        codex = CodexWatch(thread_id, args.port)
+        try:
+            codex.request()
+        except RuntimeError as error:
+            sys.exit(f"Could not attach to Codex: {error}")
+        return watch(client, args.group, args.session or thread_id, args.take_over, codex=codex)
     if not args.group or not args.session:
         parser.error("watch needs --group and --session (or --list)")
     watch(client, args.group, args.session, args.take_over, args.once)
