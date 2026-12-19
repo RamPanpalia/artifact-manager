@@ -1,5 +1,7 @@
 """Loopback HTTP adapter for the preview."""
 import json
+import os
+import socket
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import sqlite3
 from pathlib import Path
@@ -14,6 +16,22 @@ def text_field(data, key, size):
     if not isinstance(value, str) or len(value) > size:
         raise ValueError("invalid " + key)
     return value.strip() or None
+
+
+APP_ID = "artifact-manager"
+
+
+class _Server(ThreadingHTTPServer):
+    """One server per port. On Windows, SO_REUSEADDR (Python's default for HTTP servers) lets a second
+    process bind a port that is already serving, so two servers would run side by side with separate
+    state; claim the port exclusively instead."""
+    daemon_threads = True
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 def make_server(port, catalog, comments, repo=None):
@@ -60,11 +78,15 @@ def make_server(port, catalog, comments, repo=None):
                 if original_comments.handle(self, method, path, query, comments, pages, leases):
                     return
                 if method == "GET":
+                    if path == "/api/health":
+                        # Lets `artifact-manager` find a server that is already running and reuse it.
+                        return self._json(200, {"app": APP_ID, "pid": os.getpid(), "repo": str(repo)})
                     if path in ('/api/local-diff', '/api/local-diff/targets'):
                         # Only targets the server lists itself (worktrees and branches of the configured
                         # repository); the page never passes a path.
-                        allowed = (set(query) <= {'context', 'target'} and query.get('context', ['full']) == ['full']
-                                   and len(query.get('target', ['local'])) == 1)
+                        allowed = (set(query) <= {'context', 'target', 'file'} and query.get('context', ['full']) == ['full']
+                                   and len(query.get('target', ['local'])) == 1
+                                   and ('file' not in query or ('context' in query and len(query['file']) == 1)))
                         if self.headers.get('Sec-Fetch-Site') == 'cross-site' or not allowed:
                             return self._json(403, {'error': 'Use the configured local repository'})
                         from . import local_diff
@@ -72,7 +94,8 @@ def make_server(port, catalog, comments, repo=None):
                             return self._json(200, local_diff.targets(repo))
                         try:
                             return self._json(200, local_diff.snapshot_target(
-                                repo, query.get('target', ['local'])[0], full_context='context' in query))
+                                repo, query.get('target', ['local'])[0], full_context='context' in query,
+                                only=query.get('file', [None])[0]))
                         except LookupError as error:
                             return self._json(404, {'error': str(error)})
                         except ValueError as error:
@@ -104,4 +127,4 @@ def make_server(port, catalog, comments, repo=None):
         def do_PATCH(self):
             self._dispatch("PATCH")
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    return _Server(("127.0.0.1", port), Handler)

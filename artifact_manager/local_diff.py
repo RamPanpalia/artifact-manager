@@ -13,6 +13,8 @@ _FILES = 200
 _LIST_BYTES = 256 * 1024
 _PATCH_BYTES = 64 * 1024
 _TOTAL_BYTES = 512 * 1024
+# Expanding hidden lines asks for one file with full context; whole files are bigger than hunks.
+_FILE_BYTES = 4 * 1024 * 1024
 
 
 class _Deadline(Exception):
@@ -81,14 +83,14 @@ def targets(repo):
     return result
 
 
-def snapshot_target(repo, target_id, full_context=False):
+def snapshot_target(repo, target_id, full_context=False, only=None):
     """Snapshot one target from targets(); unknown ids are refused."""
     listed = targets(repo)
     target = next((t for t in listed['targets'] if t['id'] == target_id), None)
     if target is None:
         raise LookupError('Unknown diff target')
     if target['kind'] == 'uncommitted':
-        result = snapshot(target['path'], full_context)
+        result = snapshot(target['path'], full_context, only=only)
     else:
         base = listed['base']
         if not base:
@@ -99,16 +101,16 @@ def snapshot_target(repo, target_id, full_context=False):
             raise ValueError('The branch has no common history with ' + base)
         if target['path']:
             # Checked out: the worktree's files, including uncommitted changes, against the fork point.
-            result = snapshot(target['path'], full_context, base=merge_base)
+            result = snapshot(target['path'], full_context, base=merge_base, only=only)
         else:
-            result = snapshot(repo, full_context, base=merge_base, tip=target['name'])
+            result = snapshot(repo, full_context, base=merge_base, tip=target['name'], only=only)
         result['branch'] = target['name']
     result['target'] = {k: v for k, v in target.items() if k != 'path'}
     result['base'] = listed['base']
     return result
 
 
-def snapshot(repo, full_context=False, base=None, tip=None):
+def snapshot(repo, full_context=False, base=None, tip=None, only=None):
     """Return JSON-ready local changes; truncation means the review is incomplete.
 
     By default: the working tree (and untracked files) against HEAD. `base` compares against that
@@ -200,7 +202,11 @@ def snapshot(repo, full_context=False, base=None, tip=None):
             if b'research' not in parts and parts[-1]:  # skip nested repositories (dir/)
                 entries.append((path, None, 'added', True))
 
-        budget = _TOTAL_BYTES
+        budget, per_file = _TOTAL_BYTES, _PATCH_BYTES
+        if only is not None:
+            # One file the diff already lists (never an arbitrary path), with the larger whole-file limit.
+            entries = [e for e in entries if e[0].decode('utf8', 'replace') == only]
+            budget = per_file = _FILE_BYTES
         for path, old, status, untracked in entries:
             if len(result['files']) >= _FILES or budget <= 0:
                 result['truncated'] = True
@@ -219,7 +225,7 @@ def snapshot(repo, full_context=False, base=None, tip=None):
                         *context, '--', '/dev/null', './' + paths[-1]]
             else:
                 args = [*diff, '--patch', *context, '--', *paths]
-            patch, clipped, _ = git(*args, cap=min(budget, _PATCH_BYTES), codes=(0, 1) if untracked else (0,))
+            patch, clipped, _ = git(*args, cap=min(budget, per_file), codes=(0, 1) if untracked else (0,))
             budget -= len(patch)
             result['truncated'] |= clipped
             result['files'].append({'path': path.decode('utf8', 'replace'),

@@ -341,12 +341,15 @@ async function patchKey(file) {
 async function fullFile(f) {
   if (fullFiles.has(f.key)) return fullFiles.get(f.key);
   // A single bounded snapshot serves all gaps until Refresh.
-  if (!fullRequest) fullRequest = fetch('/api/local-diff?'+[TARGET_QUERY,'context=full'].filter(Boolean).join('&'),{cache:'no-store'}).then(async r=>{
-    if (!r.ok) throw Error('Could not load file context.');
+  // The whole file, fetched once per file until Refresh.
+  if (!fullRequest) fullRequest = new Map();
+  if (!fullRequest.has(f.path)) fullRequest.set(f.path, fetch('/api/local-diff?'+[TARGET_QUERY,'context=full','file='+encodeURIComponent(f.path)].filter(Boolean).join('&'),{cache:'no-store'}).then(async r=>{
+    if (!r.ok) throw Error('Could not load the rest of this file.');
     return (await r.json()).files;
-  }).catch(e=>{ fullRequest=null; throw e; });
-  const candidate=(await fullRequest).find(x=>x.path===f.path);
-  if (!candidate || candidate.truncated || f.truncated) throw Error('Full context exceeds the local preview limit, or the file changed. Refresh to check again.');
+  }).catch(e=>{ fullRequest.delete(f.path); throw e; }));
+  const candidate=(await fullRequest.get(f.path)).find(x=>x.path===f.path);
+  if (!candidate) throw Error('This file is no longer changed. Refresh the page.');
+  if (candidate.truncated || f.truncated) throw Error('This file is too large to expand here (over 4 MB).');
   const indexLine=p=>p.match(/^index .+$/m)?.[0];
   if(indexLine(candidate.patch)!==indexLine(f.patch)) throw Error('This file changed. Refresh before expanding.');
   const lines=new Map(); let end=1;
@@ -1146,7 +1149,12 @@ async function refresh() {
     const data=await response.json().catch(()=>null);
     if (!response.ok || !Array.isArray(data?.files)) throw new Error(typeof data?.error==='string'?data.error:'Check that the local server is running in a Git repository.');
     const previous=new Map(files.map(f=>[f.path,f.key]));
-    files=await Promise.all(data.files.map(async(f,id)=>({...f,id,key:await patchKey(f),...parsePatch(f.binary?'':f.patch)})));
+    // Same order as the file tree: at each level, folders before files, then by name (as GitHub lists them).
+    const treeOrder=(x,y)=>{ const a=x.path.split('/'), b=y.path.split('/');
+      for(let i=0;;i++){ const aDir=i<a.length-1, bDir=i<b.length-1;
+        if(aDir!==bDir) return aDir?-1:1;
+        const c=a[i].localeCompare(b[i],'en'); if(c || !aDir) return c; } };
+    files=await Promise.all(data.files.slice().sort(treeOrder).map(async(f,id)=>({...f,id,key:await patchKey(f),...parsePatch(f.binary?'':f.patch)})));
     viewKey='am.viewed.v1:'+data.repoKey+':'+data.branch+(TARGET==='local'?'':':'+TARGET);
     const t=data.target||{};
     document.title=(t.kind==='branch'?t.name+' · ':'')+'Files changed';

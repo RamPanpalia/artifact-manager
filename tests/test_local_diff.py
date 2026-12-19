@@ -133,11 +133,12 @@ class LocalDiffTests(unittest.TestCase):
                 response = conn.getresponse()
                 self.assertEqual(response.status, 200)
                 self.assertEqual(json.load(response)['branch'], 'topic')
-                snapshot.assert_called_with(str(self.root.resolve()), full)
+                snapshot.assert_called_with(str(self.root.resolve()), full, only=None)
             snapshot.reset_mock()
             for query, headers in [('path=x', {}), ('context=full&path=x', {}),
                                    ('context=', {}), ('context=other', {}),
                                    ('context=full&context=full', {}), ('target=local&target=local', {}),
+                                   ('file=a', {}), ('context=full&file=a&file=b', {}),
                                    ('context=full', {'Sec-Fetch-Site': 'cross-site'})]:
                 with self.subTest(query=query, headers=headers):
                     conn.request('GET', '/api/local-diff?' + query, headers=headers)
@@ -145,6 +146,12 @@ class LocalDiffTests(unittest.TestCase):
                     self.assertEqual(response.status, 403)
                     response.read()
             snapshot.assert_not_called()
+            conn.request('GET', '/api/local-diff?context=full&file=app.py')
+            response = conn.getresponse()
+            self.assertEqual(response.status, 200)
+            response.read()
+            snapshot.assert_called_with(str(self.root.resolve()), True, only='app.py')
+            snapshot.reset_mock()
             conn.request('GET', '/api/local-diff?target=../elsewhere')
             response = conn.getresponse()
             self.assertEqual(response.status, 404)
@@ -195,6 +202,21 @@ class LocalDiffTests(unittest.TestCase):
         for bad in ['../x', 'br.nope', 'wt.', '']:
             with self.assertRaises(LookupError):
                 local_diff.snapshot_target(self.root, bad)
+
+    def test_one_file_with_full_context(self):
+        self.put('big.txt', b''.join(b'line %d\n' % n for n in range(20000)))
+        self.put('other.txt', b'x\n')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'base')
+        self.put('big.txt', (self.root / 'big.txt').read_bytes().replace(b'line 10000\n', b'changed\n'))
+        self.put('other.txt', b'y\n')
+        whole = local_diff.snapshot(self.root, full_context=True)
+        self.assertTrue(next(f for f in whole['files'] if f['path'] == 'big.txt')['truncated'])
+        one = local_diff.snapshot(self.root, full_context=True, only='big.txt')
+        self.assertEqual([f['path'] for f in one['files']], ['big.txt'])
+        self.assertFalse(one['files'][0]['truncated'])
+        self.assertIn(' line 19999', one['files'][0]['patch'])
+        self.assertEqual(local_diff.snapshot(self.root, full_context=True, only='../etc/passwd')['files'], [])
 
     def test_limits(self):
         self.put('large', b'1234567890\n' * 2000)

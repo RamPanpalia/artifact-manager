@@ -89,7 +89,12 @@ class Pages:
                 key = f"{template['id']}/{page['id']}"
                 path = self.catalog.document(template['id'], page['id'])
                 url, doc, kind = SAMPLES.get(key, (f'/pages/{key}.html', f"{template['id']}--{page['id']}", 'page'))
-                group = _GROUP.search(path.read_bytes()[:65536])
+                data = path.read_bytes()
+                head = data[:65536]
+                group = _GROUP.search(head)
+                if template['sidebar'] == 'own' and b'/confluence.js' in data:
+                    # A Confluence-style page: the original viewer's page sidebar lists only "doc" pages.
+                    kind = 'doc'
                 result.append({'key': key, 'template': template['id'], 'url': url, 'doc': doc, 'kind': kind,
                                'title': page['title'], 'path': path,
                                'group': html.unescape(group.group(1).decode()) if group else template['name'],

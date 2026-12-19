@@ -10,6 +10,8 @@ artifact-manager watch --list
 
 If this prints `comments server unreachable` or a connection error, the server is not running. Ask the user to start it (`artifact-manager`, which serves <http://127.0.0.1:8877/>) or start it yourself as a background process. Every command takes `--port` if it uses another port.
 
+There is one server for all sessions. `artifact-manager` checks the port first: if Artifact Manager is already running there, it prints `already running ... Reusing it` and exits, so starting it is always safe. Never start it on another port to get around a busy one; if the port is taken by a different program, tell the user.
+
 ## 2. Watch a group for comments
 
 Pages belong to a group (`data-group` on the page's `<body>`, or the template's name). `watch --list` shows each group, its pages, the unanswered comments, and which session is watching it. Watch the group of the pages you are working on, or the group the user names:
