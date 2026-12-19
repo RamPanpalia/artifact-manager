@@ -20,7 +20,8 @@ SAMPLES = {
 STATIC = {'/confluence.css', '/comments-only.css', '/confluence.js', '/diff.js', '/sidebar.js', '/resize.js',
           '/history.html', '/openai-blossom-white.svg'}
 # The app's own files: the page list, Confluence panel additions, and the GitHub diff template's scripts.
-APP_FILES = {'/template-nav.js', '/confluence-panel.js', '/diff-sidebar.js', '/diff-syntax.js', '/diff-syntax.css'}
+APP_FILES = {'/template-nav.js', '/confluence-panel.js', '/diff-sidebar.js', '/diff-syntax.js',
+             '/diff-syntax.css', '/codex.svg'}
 MEDIA = {'css': 'text/css; charset=utf-8', 'html': 'text/html; charset=utf-8', 'js': 'text/javascript; charset=utf-8',
          'svg': 'image/svg+xml'}
 # The original viewer sends no CSP; this allows what its pages use (inline code, Google Fonts, data: icons).
@@ -183,8 +184,16 @@ def decorate(page, entry):
 
 def serve(handler, path, query, pages, comments=None):
     if path in STATIC:
-        handler._send(200, (ASSETS / path[1:]).read_bytes(), MEDIA[path.rsplit('.', 1)[1]],
-                      POLICY if path.endswith('.html') else None)
+        asset = (ASSETS / path[1:]).read_bytes()
+        if path == '/confluence.js':
+            asset = asset.replace(
+                b'function avatar(name) {',
+                b'function avatar(name) {\n'
+                b'    if (name === "Codex") return h("span", { class: "cf-avatar codex", title: name, '
+                b'style: "background:transparent" },\n'
+                b'      h("img", { src: "/codex.svg", alt: "", style: "width:100%;height:100%" }));', 1)
+            asset = (WEB / 'confluence-scroll.js').read_bytes() + b'\n' + asset
+        handler._send(200, asset, MEDIA[path.rsplit('.', 1)[1]], POLICY if path.endswith('.html') else None)
         return True
     if path in APP_FILES:
         handler._send(200, (WEB / path[1:]).read_bytes(), MEDIA[path.rsplit('.', 1)[1]])

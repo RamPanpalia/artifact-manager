@@ -111,7 +111,7 @@ tr.thread-row > td,tr.new-comment-row > td{padding:8px;background:transparent;bo
 .review-thread:not(:has(.rc-list)) .rt-head{border-radius:5px}
 .rt-chevron{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
 .rt-chevron:hover,.rt-chevron:focus-visible{background:rgba(129,139,152,.15)}
-.rt-head-text{flex:1}
+.rt-head-text{flex:1;overflow-wrap:anywhere}
 .Label{display:inline-block;padding:0 6px;font-size:12px;font-weight:500;line-height:18px;color:var(--muted);border:1px solid var(--line);border-radius:2em;white-space:nowrap}
 .review-comment{position:relative;padding:8px 16px;color:var(--ink)}
 .rc-list > .review-comment:first-child{padding-top:16px}
@@ -127,6 +127,8 @@ tr.thread-row > td,tr.new-comment-row > td{padding:8px;background:transparent;bo
 .rc-time{color:var(--muted);font-size:14px}
 .avatar{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;margin-right:4px;border-radius:50%;color:#fff;box-shadow:0 0 0 1px rgba(31,35,40,.15);font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .avatar.agent{background:#59636e}.avatar.claude{background:#d97757}.avatar.openai{background:#10a37f}
+.avatar.codex{background:transparent;box-shadow:none}
+.avatar.codex img{display:block;width:100%;height:100%}
 .rc-menu{position:relative}
 .rc-dots{display:grid;place-items:center;width:24px;height:21px;padding:0 4px;color:var(--muted);list-style:none;cursor:pointer;border-radius:6px}
 .rc-dots::-webkit-details-marker{display:none}.rc-dots:hover{color:var(--blue)}
@@ -243,21 +245,22 @@ tr.thread-row > td,tr.new-comment-row > td{padding:8px;background:transparent;bo
 .code td.src.selected-line{background-image:linear-gradient(#0969da,#0969da);background-size:2px 100%;background-repeat:no-repeat}
 tr.new-comment-row > td{padding:0;border:0;background:transparent;white-space:normal}
 tr.new-comment-row > td.composer-cell{padding:8px 8px 8px 10px;font:14px/20px -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;color:var(--ink)}
-.composer{position:relative;z-index:3;display:flex;align-items:flex-start;gap:6px}
-.composer-card{flex:1;min-width:0;max-width:780px;padding:8px;background:var(--canvas);border:1px solid var(--line);border-radius:6px}
+.composer-card{min-width:0;max-width:780px;padding:8px;background:var(--canvas);border:1px solid var(--line);border-radius:6px}
 .composer-head{display:flex;align-items:center;gap:8px;padding:0 4px 8px;font-size:14px;line-height:20px}
 .composer-head .avatar{margin-right:0}
-.composer-side{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;color:var(--muted);background:var(--canvas);border:1px solid var(--line);border-radius:6px;cursor:pointer}
-.composer-side:hover{background:var(--soft);color:var(--ink)}
+.file-comment-form,.file-threads{padding:8px 10px}
+.file-comment-form:empty,.file-threads:empty{display:none}
+.file-threads>strong{display:block;margin-bottom:8px;font-size:13px}
+.file-threads>.thread-wrap+.thread-wrap{margin-top:8px}
 .md-editor{border:1px solid var(--line);border-radius:6px;background:var(--canvas)}
-.md-head{display:flex;align-items:stretch;justify-content:space-between;height:38px;background:var(--soft);border-bottom:1px solid var(--line);border-radius:6px 6px 0 0}
+.md-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;min-height:38px;background:var(--soft);border-bottom:1px solid var(--line);border-radius:6px 6px 0 0}
 .md-tabs{display:flex;align-items:stretch;flex:none}
 .md-tab{flex:none;white-space:nowrap;height:38px;margin:0 0 -1px;padding:0 16px;font-size:14px;font-weight:400;line-height:20px;color:var(--muted);background:transparent;border:0;border-right:1px solid transparent;border-radius:0;cursor:pointer}
 .md-tab:first-child{border-top-left-radius:6px}
 .md-tab:hover{color:var(--ink);background:transparent}
 .md-tab.selected{color:var(--ink);background:var(--canvas);border-right-color:var(--line);border-left-color:var(--line)}
 .md-tab.selected + .md-tab.selected,.md-tab + .md-tab.selected{border-left:1px solid var(--line)}
-.md-toolbar{display:flex;align-items:center;gap:4px;padding:0 4px;min-width:0;overflow:hidden}
+.md-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px;min-width:0}
 .md-toolbar[hidden]{display:none}
 .md-tool{display:grid;place-items:center;width:28px;height:28px;padding:0;color:var(--muted);background:transparent;border:0;border-radius:6px;cursor:pointer;list-style:none}
 .md-tool::-webkit-details-marker{display:none}
@@ -268,12 +271,12 @@ tr.new-comment-row > td.composer-cell{padding:8px 8px 8px 10px;font:14px/20px -a
 .md-menu-item:hover:not(:disabled){background:rgba(129,139,152,.15)}
 .md-menu-item:disabled{color:var(--muted);cursor:default}
 .md-body{padding:8px 8px 0}
-.md-input{display:block;width:100%;min-height:120px;height:120px;padding:8px 12px;font:14px/20px -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--canvas);border:1px solid var(--line);border-radius:6px;resize:vertical}
+.md-input{display:block;width:100%;min-height:112px;max-height:min(42vh,320px);field-sizing:content;padding:8px 12px;font:14px/20px -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--canvas);border:1px solid var(--line);border-radius:6px;resize:vertical}
+.md-input[hidden],.md-preview[hidden]{display:none}
 .md-input:focus{border-color:#0969da;outline:none;box-shadow:inset 0 0 0 1px #0969da}
 .md-preview{min-height:120px;padding:8px 4px}
-.md-foot{display:flex;align-items:center;gap:8px;padding:8px 8px 8px;font-size:12px;line-height:18px;color:var(--muted)}
-.md-files{display:flex;align-items:center;gap:4px}.md-files svg{color:var(--muted)}
-.md-error{margin-left:auto;color:#d1242f}
+.md-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;padding:8px;font-size:12px;line-height:18px;color:var(--muted)}
+.md-error{color:#d1242f}.md-error:empty{display:none}
 .md-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
 .md-actions .btn{display:inline-flex;align-items:center;gap:8px}
 .md-actions .btn svg{color:var(--muted)}.md-actions .btn-primary svg{color:#fff}
@@ -517,6 +520,8 @@ const drafts=new Map();          // thread id or "new:<item>" -> unsent text
 const previewCtx=new Map();      // editor key -> the lines a suggestion would replace
 const openReplies=new Set();     // thread ids with the reply box open
 const shownResolved=new Set();   // resolved thread ids the reader expanded
+const hiddenThreads=new Set();   // open thread ids the reader collapsed
+const openFileComposers=new Set();
 const me=()=>{ try { return (localStorage.getItem('cf-author')||'You').trim()||'You'; } catch { return 'You'; } };
 async function commentApi(method,path,body) {
   const r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
@@ -637,6 +642,11 @@ function mdSuggestion(code,ctx) {
 function markdown(text,ctx) { return mdBlocks(String(text).replace(/\r\n?/g,'\n').split('\n'),ctx); }
 function avatar(name,agent) {
   const a=el('span','avatar'+(agent?' agent':''),(name||'?').trim().charAt(0).toUpperCase());
+  if(agent && name==='Codex'){
+    const icon=el('img'); icon.src='/codex.svg'; icon.alt='';
+    a.classList.add('codex'); a.title=name; a.replaceChildren(icon);
+    return a;
+  }
   let h=0; for(const c of name||'') h=(h*31+c.charCodeAt(0))%360;
   if(!agent) a.style.background=`hsl(${h} 45% 45%)`;
   else if(/openai/i.test(name)) a.classList.add('openai'); else if(/claude/i.test(name)) a.classList.add('claude');
@@ -645,15 +655,17 @@ function avatar(name,agent) {
 // The Write / Preview editor GitHub uses for review comments.
 // GitHub's markdown editor: a header with Write / Preview and the formatting toolbar, the text area,
 // the attachments footer, then Cancel / Comment / Start a review below it.
-function editor(key,{submitLabel='Comment',onSubmit,onCancel,autofocus=true,review=false}) {
+function editor(key,{onSubmit,onCancel,autofocus=true,suggestions=true}) {
   const wrap=el('div','md-composer'), box=el('div','md-editor'), head=el('div','md-head'), tabs=el('div','md-tabs');
   const write=el('button','md-tab selected','Write'), preview=el('button','md-tab','Preview'); write.type=preview.type='button';
   write.setAttribute('role','tab'); preview.setAttribute('role','tab'); tabs.setAttribute('role','tablist'); tabs.append(write,preview);
-  const area=el('textarea','md-input'); area.placeholder='Leave a comment'; area.value=drafts.get(key)||''; area.setAttribute('aria-label','Markdown value');
+  const area=el('textarea','md-input'); area.placeholder='Leave a comment'; area.value=drafts.get(key)||''; area.setAttribute('aria-label','Comment text');
   const shown=el('div','markdown-body md-preview'); shown.hidden=true;
   const body=el('div','md-body'); body.append(area,shown);
-  const foot=el('div','md-foot'), files=el('span','md-files'); files.append(octicon('paperclip'),document.createTextNode('Paste, drop, or click to add files'));
-  const error=el('span','md-error',''); foot.append(files,error);
+  const foot=el('div','md-foot'), error=el('span','md-error');
+  error.setAttribute('role','alert');
+  const shortcut=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘+Enter':'Ctrl+Enter';
+  foot.append(el('span','','Markdown supported'),el('span','',shortcut+' to comment'),error);
   // Toolbar: each button edits the text the way GitHub's does.
   const toolbar=el('div','md-toolbar'); toolbar.setAttribute('role','toolbar'); toolbar.setAttribute('aria-label','Formatting tools');
   const edit=(fn)=>{ const a=area.selectionStart, b=area.selectionEnd, v=area.value, [text,s0,s1]=fn(v.slice(a,b),v,a,b);
@@ -661,7 +673,7 @@ function editor(key,{submitLabel='Comment',onSubmit,onCancel,autofocus=true,revi
   const wrapWith=(l,r,ph)=>sel=>{ const t=sel||ph; return [l+t+r,l.length,l.length+t.length]; };
   const linePrefix=(p)=>(sel,v,a)=>{ const lines=(sel||'').split('\n'); const atStart=a===0||v[a-1]==='\n'; const t=(atStart?'':'\n')+lines.map((l,k)=>(typeof p==='function'?p(k):p)+l).join('\n'); return [t,t.length,t.length]; };
   const tools=[
-    ['file-diff','Add a suggestion',()=>{ const ctx=previewCtx.get(key); const lines=(ctx&&ctx.original)||['']; return '```suggestion\n'+lines.join('\n')+'\n```'; }],
+    ...(suggestions?[['file-diff','Add a suggestion',()=>{ const ctx=previewCtx.get(key); const lines=(ctx&&ctx.original)||['']; return '```suggestion\n'+lines.join('\n')+'\n```'; }]]:[]),
     ['heading','Add heading text',sel=>{ const t='### '+(sel||''); return [t,t.length,t.length]; }],
     ['bold','Add bold text',wrapWith('**','**','')],
     ['italic','Add italic text',wrapWith('_','_','')],
@@ -680,26 +692,41 @@ function editor(key,{submitLabel='Comment',onSubmit,onCancel,autofocus=true,revi
     for(const [text,fn] of items){ const it=el('button','md-menu-item',text); it.type='button'; if(fn) it.onclick=()=>{ d.open=false; edit(fn); }; else it.disabled=true; list.append(it); }
     d.append(sum,list); return d;
   };
-  toolbar.append(menuTool('kebab-horizontal','More formatting tools',[['Quote',linePrefix('> ')],['Bulleted list',linePrefix('- ')],['Task list',linePrefix('- [ ] ')]]),
-                 menuTool('reply','Insert saved reply',[['No saved replies yet',null]]));
+  toolbar.append(menuTool('kebab-horizontal','More formatting tools',[['Quote',linePrefix('> ')],['Bulleted list',linePrefix('- ')],['Task list',linePrefix('- [ ] ')]]));
   head.append(tabs,toolbar); box.append(head,body,foot);
-  const actions=el('div','md-actions'), cancel=el('button','btn','Cancel'), submit=el('button','btn md-submit');
-  cancel.type=submit.type='button'; submit.append(octicon('comment'),document.createTextNode(submitLabel));
+  const actions=el('div','md-actions'), cancel=el('button','btn','Cancel'), submit=el('button','btn btn-primary md-submit','Comment');
+  cancel.type=submit.type='button';
   actions.append(cancel,submit);
-  if(review){ const start=el('button','btn btn-primary md-review'); start.type='button'; start.append(octicon('code-review'),document.createTextNode('Start a review'));
-    start.disabled=true; start.title='Reviews are not available in a local diff. Use Comment.'; actions.append(start); }
-  const sync=()=>{ submit.disabled=!area.value.trim(); };
+  let saving=false;
+  const sync=()=>{ submit.disabled=saving || !area.value.trim(); cancel.disabled=saving; };
   area.addEventListener('input',()=>{ drafts.set(key,area.value); sync(); });
-  area.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&area.value.trim()){ e.preventDefault(); submit.click(); } if(e.key==='Escape') cancel.click(); });
-  write.onclick=()=>{ write.classList.add('selected'); preview.classList.remove('selected'); body.classList.remove('previewing'); area.hidden=false; shown.hidden=true; toolbar.hidden=false; area.focus(); };
-  preview.onclick=()=>{ preview.classList.add('selected'); write.classList.remove('selected'); body.classList.add('previewing'); shown.innerHTML=markdown(area.value,previewCtx.get(key))||'<p class="muted">Nothing to preview</p>'; area.hidden=true; shown.hidden=false; toolbar.hidden=true; };
+  wrap.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!submit.disabled){ e.preventDefault(); submit.click(); }
+    if(e.key==='Escape'&&!saving){ e.stopPropagation(); onCancel(); }
+  });
+  const mode=(previewing)=>{
+    for(const [tab,selected] of [[write,!previewing],[preview,previewing]]) {
+      tab.classList.toggle('selected',selected); tab.setAttribute('aria-selected',String(selected)); tab.tabIndex=selected?0:-1;
+    }
+    area.hidden=toolbar.hidden=previewing; shown.hidden=!previewing;
+    if(previewing) shown.innerHTML=markdown(area.value,previewCtx.get(key))||'<p class="muted">Nothing to preview</p>';
+  };
+  write.onclick=()=>{ mode(false); area.focus(); };
+  preview.onclick=()=>mode(true);
+  tabs.addEventListener('keydown',e=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+    e.preventDefault();
+    const show=e.key==='End'||(e.key!=='Home'&&e.target===write);
+    mode(show); (show?preview:write).focus();
+  });
   cancel.onclick=()=>{ drafts.delete(key); onCancel(); };
   submit.onclick=async()=>{
-    submit.disabled=true;
+    if(saving || !area.value.trim()) return;
+    saving=true; area.readOnly=true; wrap.setAttribute('aria-busy','true'); error.textContent=''; sync();
     try { await onSubmit(area.value.trim()); drafts.delete(key); }
-    catch(err) { submit.disabled=false; error.textContent=err.message; }
+    catch(err) { saving=false; area.readOnly=false; wrap.removeAttribute('aria-busy'); error.textContent=err.message; sync(); }
   };
-  wrap.append(box,actions); sync();
+  wrap.append(box,actions); mode(false); sync();
   if(autofocus) requestAnimationFrame(()=>area.focus());
   return wrap;
 }
@@ -761,25 +788,20 @@ document.addEventListener('pointerup',()=>{
 document.addEventListener('keydown',e=>{ if(e.key==='Escape' && selection && !document.querySelector('tr.new-comment-row')) clearSelection(); });
 function openNewComment(f,first,last) {
   const k1=first.dataset.key, k2=last.dataset.key, item=f.path+':'+(k1===k2?k1:k1+'-'+k2);
-  const table=last.closest('table'), line=last.closest('tr'), isSplit=table.classList.contains('split');
+  const table=last.closest('table'), line=last.closest('tr');
   table.querySelectorAll('tr.new-comment-row').forEach(r=>{ if(!r.querySelector('textarea')?.value.trim()) r.remove(); });
   selection={f,anchor:first,cells:rangeCells(first,last)}; paintSelection(selection.cells);
   let after=line; while(after.nextElementSibling?.matches('.thread-row,.new-comment-row')) after=after.nextElementSibling;
   const existing=table.querySelector(`tr.new-comment-row[data-item="${CSS.escape(item)}"]`);
-  if(existing){ existing.querySelectorAll('td').forEach(c=>c.classList.add('selected-line')); existing.querySelector('textarea')?.focus(); return; }
-  const tr=el('tr','new-comment-row'); tr.dataset.item=item;
-  const cells=(isSplit?['num','src composer-cell','num','src']:['num','num','src composer-cell']).map(cls=>el('td',cls+' selected-line'));
-  tr.append(...cells);
+  if(existing){ existing.querySelector('.md-tab.selected')?.click(); return; }
+  const [tr,cell]=commentRow(table,'new-comment-row'); tr.dataset.item=item; cell.className='composer-cell';
   previewCtx.set('new:'+item,{path:f.path,original:selection.cells.map(td=>td.textContent.trimEnd())});
   const card=el('div','composer-card'), head=el('div','composer-head');
   head.append(avatar(me(),false),el('strong','',k1===k2?`Add a comment on line ${k1}`:`Add a comment on lines ${k1} to ${k2}`));
   const close=()=>{ tr.remove(); clearSelection(); };
-  card.append(head,editor('new:'+item,{review:true,onCancel:close,
+  card.append(head,editor('new:'+item,{onCancel:close,
     onSubmit:async body=>{ await commentApi('POST','/api/comments',{doc:DOC,body,author:me(),item}); close(); await loadThreads(true); }}));
-  const hide=el('button','composer-side'); hide.type='button'; hide.append(octicon('reply'));
-  hide.title='Hide comment box'; hide.setAttribute('aria-label',hide.title); hide.onclick=close;
-  const holder=el('div','composer'); holder.append(card,hide);
-  tr.querySelector('.composer-cell').append(holder);
+  cell.append(card);
   after.after(tr);
 }
 function commentRow(table,cls) {
@@ -790,15 +812,21 @@ function threadView(t) {
   const messages=[t,...t.replies];
   const range=t.range;
   if(range && range.start!==range.end) box.append(el('div','rt-lines',`Comment on lines ${range.start} to ${range.end}`));
-  const collapsed=t.resolved && !shownResolved.has(t.id);
-  if(t.resolved) {
-    // GitHub folds resolved conversations behind this header; the chevron opens them.
-    const head=el('div','rt-head'), chev=el('button','rt-chevron'); chev.type='button';
+  const visibility=t.resolved?shownResolved:hiddenThreads, collapsed=t.resolved?!visibility.has(t.id):visibility.has(t.id);
+  const chev=el('button','rt-chevron'); chev.type='button';
+  const toggleLabel=(collapsed?'Show':'Hide')+(t.resolved?' resolved':'')+' conversation';
+  chev.title=toggleLabel; chev.setAttribute('aria-label',toggleLabel); chev.setAttribute('aria-expanded',String(!collapsed));
+  chev.onclick=()=>{
+    if(visibility.has(t.id)) visibility.delete(t.id); else visibility.add(t.id);
+    rerenderThread(t)?.querySelector('.rt-chevron')?.focus();
+  };
+  if(t.resolved || collapsed) {
+    const head=el('div','rt-head');
     chev.append(octicon(collapsed?'chevron-right':'chevron-down'));
-    chev.title='Comment thread'; chev.setAttribute('aria-label',(collapsed?'Show':'Hide')+' resolved conversation'); chev.setAttribute('aria-expanded',String(!collapsed));
-    chev.onclick=()=>{ if(collapsed) shownResolved.add(t.id); else shownResolved.delete(t.id); rerenderThread(t); };
-    const text=el('span','rt-head-text'); text.append(document.createTextNode('This conversation was marked as resolved. '));
-    head.append(chev,text,el('span','Label','Resolved')); box.append(head);
+    const summary=t.resolved?'This conversation was marked as resolved.':t.author+' · '+messages.length+(messages.length===1?' comment':' comments');
+    head.append(chev,el('span','rt-head-text',summary));
+    if(t.resolved) head.append(el('span','Label','Resolved'));
+    box.append(head);
     if(collapsed) return box;
   }
   const list=el('div','rc-list'); box.append(list);
@@ -808,6 +836,7 @@ function threadView(t) {
     const when=el('span','rc-time',ago(m.created_at)); when.title=new Date(m.created_at).toLocaleString(); who.append(when);
     const side=el('div','rc-side');
     if(m.agent) side.append(el('span','Label','bot'));
+    if(m===t && !t.resolved){ chev.append(octicon('chevron-down')); side.append(chev); }
     // The comment menu: Copy Markdown, as on GitHub.
     const menu=el('details','rc-menu'), dots=el('summary','rc-dots'); dots.append(octicon('kebab-horizontal')); dots.setAttribute('aria-label','Show options');
     const options=el('div','rc-menu-list'), copy=el('button','rc-menu-item','Copy Markdown'); copy.type='button';
@@ -824,15 +853,17 @@ function threadView(t) {
   }
   const foot=el('div','rc-foot');
   const resolve=el('button','btn btn-sm',t.resolved?'Unresolve conversation':'Resolve conversation'); resolve.type='button';
-  resolve.onclick=async()=>{ resolve.disabled=true; try { await commentApi('PATCH','/api/comments/'+t.id,{resolved:!t.resolved}); shownResolved.delete(t.id); await loadThreads(true); } catch { resolve.disabled=false; } };
+  resolve.onclick=async()=>{ resolve.disabled=true; try { await commentApi('PATCH','/api/comments/'+t.id,{resolved:!t.resolved}); shownResolved.delete(t.id); hiddenThreads.delete(t.id); await loadThreads(true); } catch { resolve.disabled=false; } };
   if(openReplies.has(t.id)) {
     foot.classList.add('replying');
-    foot.append(editor('reply:'+t.id,{submitLabel:'Comment',autofocus:false,
-      onCancel:()=>{ openReplies.delete(t.id); rerenderThread(t); },
+    const key='reply:'+t.id;
+    if(t.ctx) previewCtx.set(key,t.ctx);
+    foot.append(editor(key,{autofocus:false,suggestions:Boolean(t.ctx),
+      onCancel:()=>{ openReplies.delete(t.id); rerenderThread(t)?.querySelector('.reply-fake')?.focus(); },
       onSubmit:async body=>{ await commentApi('POST',`/api/comments/${t.id}/replies`,{body,author:me()}); openReplies.delete(t.id); await loadThreads(true); }}));
   } else {
     const reply=el('button','reply-fake','Reply...'); reply.type='button';
-    reply.onclick=()=>{ openReplies.add(t.id); rerenderThread(t); document.querySelector(`tr.thread-row[data-thread="${t.id}"] textarea`)?.focus(); };
+    reply.onclick=()=>{ openReplies.add(t.id); rerenderThread(t)?.querySelector('textarea')?.focus(); };
     const row=el('div','rc-foot-row'); row.append(avatar(me(),false),reply); foot.append(row);
   }
   const resolveRow=el('div','rc-resolve'); resolveRow.append(resolve);
@@ -840,7 +871,31 @@ function threadView(t) {
   return box;
 }
 function rerenderThread(t) {
-  for(const tr of document.querySelectorAll(`tr.thread-row[data-thread="${t.id}"]`)) tr.querySelector('.thread-wrap').replaceChildren(threadView(t));
+  const wrap=document.querySelector(`.thread-wrap[data-thread="${t.id}"]`);
+  if(wrap) wrap.replaceChildren(threadView(t));
+  return wrap;
+}
+function threadWrap(t) {
+  const wrap=el('div','thread-wrap'); wrap.dataset.thread=t.id; wrap.append(threadView(t));
+  return wrap;
+}
+function placeFileThreads(f,list) {
+  const mine=threads.filter(t=>t.item===f.path+':file');
+  list.replaceChildren();
+  if(mine.length) list.append(el('strong','','File comments'),...mine.map(threadWrap));
+}
+function openFileComment(f,form,button) {
+  const current=form.querySelector('.md-tab.selected');
+  if(current){ current.click(); return; }
+  openFileComposers.add(f.path);
+  const close=()=>{ openFileComposers.delete(f.path); form.replaceChildren(); button.focus(); };
+  const card=el('div','composer-card'), head=el('div','composer-head');
+  head.append(avatar(me(),false),el('strong','','Add a file comment'));
+  card.append(head,editor('file:'+f.path,{onCancel:close,suggestions:false,onSubmit:async body=>{
+    await commentApi('POST','/api/comments',{doc:DOC,body,author:me(),item:f.path+':file'});
+    close(); await loadThreads(true);
+  }}));
+  form.append(card);
 }
 // Put each thread under its line. Threads whose line isn't on screen (not expanded, or the line has
 // since changed) are listed above the file's diff with their line number, as GitHub does for outdated ones.
@@ -858,7 +913,7 @@ function placeThreads(f,table) {
     if(!td){ detached.push([t,key]); continue; }
     let after=td.closest('tr'); while(after.nextElementSibling?.matches('.thread-row,.new-comment-row')) after=after.nextElementSibling;
     const [tr,cell]=commentRow(table,'thread-row'); tr.dataset.thread=t.id;
-    const wrap=el('div','thread-wrap'); wrap.append(threadView(t)); cell.append(wrap); after.after(tr);
+    cell.append(threadWrap(t)); after.after(tr);
   }
   f.detached=detached;
   queueMicrotask(()=>{
@@ -869,8 +924,7 @@ function placeThreads(f,table) {
       const item=el('div','detached'), label=el('div','detached-label');
       const range=rangeOf(t.item,f.path);
       label.append(el('span','',range.start===range.end?(key[0]==='L'?'Original line ':'Line ')+key.slice(1):`Lines ${lineLabel(range.start)} to ${lineLabel(range.end)}`),el('span','outdated-label','Not shown'));
-      const wrap=el('div','thread-wrap'); wrap.dataset.thread=t.id; wrap.append(threadView(t));
-      item.append(label,wrap); list.append(item);
+      item.append(label,threadWrap(t)); list.append(item);
     }
     body.prepend(list);
   });
@@ -883,18 +937,31 @@ async function loadThreads(force) {
     if(!force && snap===threadsSnap) return;
     threadsSnap=snap; threads=list;
     // Keep the reader's focus and unsent text across the update.
-    const active=document.activeElement, activeKey=active?.closest('tr.thread-row')?.dataset.thread, caret=active?.selectionStart;
+    const active=document.activeElement, activeKey=active?.closest('.thread-wrap')?.dataset.thread;
+    const selection=activeKey && active.matches('textarea')?[active.selectionStart,active.selectionEnd,active.selectionDirection]:null;
     for(const table of document.querySelectorAll('table.code')) {
       const f=files.find(x=>x.path===table.dataset.path); if(f) placeThreads(f,table);
     }
+    for(const f of files) {
+      const list=document.getElementById('file-'+f.id)?.querySelector('.file-threads');
+      if(list) placeFileThreads(f,list);
+    }
     for(const [path,count] of Object.entries(threadCounts())) document.querySelectorAll(`.card .comment-count[data-path="${CSS.escape(path)}"]`).forEach(n=>{ n.hidden=!count; n.lastChild.textContent=count; });
-    if(activeKey){ const area=document.querySelector(`tr.thread-row[data-thread="${activeKey}"] textarea`); if(area){ area.focus(); if(caret!=null) area.setSelectionRange(caret,caret); } }
+    if(activeKey){
+      const wrap=document.querySelector(`.thread-wrap[data-thread="${activeKey}"]`);
+      if(selection){ const area=wrap?.querySelector('textarea'); if(area){ area.focus(); area.setSelectionRange(...selection); } }
+      else if(active.matches('.rt-chevron')) wrap?.querySelector('.rt-chevron')?.focus();
+    }
   } catch {}
 }
 function threadCounts() {
   const counts={};
-  for(const f of files) counts[f.path]=threads.filter(t=>!t.resolved && t.item?.startsWith(f.path+':')).length;
+  for(const f of files) counts[f.path]=openThreadCount(f.path);
   return counts;
+}
+function openThreadCount(path) {
+  return threads.filter(t=>!t.resolved && t.item?.startsWith(path+':') &&
+    (t.item===path+':file'||rangeOf(t.item,path))).length;
 }
 setInterval(()=>loadThreads(false),4000);
 
@@ -942,8 +1009,13 @@ function card(f) {
   };
   const talk=el('span','comment-count'); talk.dataset.path=f.path; talk.title='Open conversations';
   talk.append(octicon('comment-discussion')||'',document.createTextNode(''));
-  const open=threads.filter(t=>!t.resolved && t.item?.startsWith(f.path+':')).length; talk.hidden=!open; talk.lastChild.textContent=open;
-  summary.append(copy, el('span','spacer'), talk);
+  const open=openThreadCount(f.path); talk.hidden=!open; talk.lastChild.textContent=open;
+  const addComment=el('button','header-icon file-comment'); addComment.type='button'; addComment.append(octicon('comment'));
+  addComment.title='Add a file comment'; addComment.setAttribute('aria-label',addComment.title);
+  const fileThreads=el('section','file-threads'), fileForm=el('div','file-comment-form');
+  fileThreads.setAttribute('aria-label','File comments');
+  addComment.onclick=e=>{ e.preventDefault(); e.stopPropagation(); details.open=true; fill(); openFileComment(f,fileForm,addComment); };
+  summary.append(copy, el('span','spacer'), talk, addComment);
   const label=el('label','viewed-control'), check=el('input'); check.type='checkbox';
   check.checked=viewed.has(f.key); check.disabled=f.truncated; label.title=f.truncated?'Cannot mark an incomplete patch as viewed':'Mark this version of the file as viewed';
   label.append(check,document.createTextNode('Viewed')); label.onclick=e=>e.stopPropagation();
@@ -960,6 +1032,8 @@ function card(f) {
   summary.append(label); details.append(summary,body);
   function fill() {
     if (body.childElementCount) return;
+    body.append(fileThreads,fileForm); placeFileThreads(f,fileThreads);
+    if(openFileComposers.has(f.path)) openFileComment(f,fileForm,addComment);
     if (f.truncated) body.append(el('div','note','Patch truncated. Only available changes are shown.'));
     if (f.binary || !f.rows.length) body.append(el('div','note',f.binary?'Binary file · No text diff.':'No text patch available.'));
     else body.append(tableFor(f));

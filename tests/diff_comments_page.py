@@ -67,8 +67,10 @@ def main():
                     form = card.locator('tr.new-comment-row')
                     form.locator('textarea').fill('Should `retry` come from **settings**?')
                     expect(form.locator('.composer-head strong')).to_have_text('Add a comment on line R38')
-                    expect(form.get_by_role('button', name='Start a review')).to_be_disabled()
+                    expect(form.get_by_role('button', name='Start a review')).to_have_count(0)
                     form.get_by_role('tab', name='Preview').click()
+                    expect(form.locator('textarea')).to_be_hidden()
+                    expect(form.get_by_role('tab', name='Preview')).to_have_attribute('aria-selected', 'true')
                     expect(form.locator('.md-preview strong')).to_have_text('settings')
                     form.get_by_role('button', name='Comment', exact=True).click()
                     thread = card.locator('tr.thread-row')
@@ -78,16 +80,28 @@ def main():
                     expect(card.locator('.comment-count')).to_have_text('1')
 
                     # The agent picks it up and replies; the page shows it without a reload.
-                    api('/api/leases', 'POST', {'group': 'GitHub diff', 'session': 'agent', 'agent_author': 'Claude'})
-                    expect(thread.locator('.working')).to_contain_text('Claude is replying', timeout=8000)
+                    api('/api/leases', 'POST', {'group': 'GitHub diff', 'session': 'agent', 'agent_author': 'Codex'})
+                    expect(thread.locator('.working')).to_contain_text('Codex is replying', timeout=8000)
+                    expect(thread.locator('.working .avatar img')).to_have_attribute('src', '/codex.svg')
                     api(f"/api/comments/{stored['id']}/replies", 'POST',
-                        {'body': 'Done: it reads `settings.RETRY_COUNT` now.', 'author': 'Claude', 'agent': True})
+                        {'body': 'Done: it reads `settings.RETRY_COUNT` now.', 'author': 'Codex', 'agent': True})
                     expect(thread.locator('.review-comment')).to_have_count(2, timeout=8000)
                     expect(thread.locator('.review-comment').nth(1).locator('.Label')).to_have_text('bot')
+                    logo = thread.locator('.review-comment').nth(1).locator('.avatar img')
+                    expect(logo).to_have_attribute('src', '/codex.svg')
+                    logo.evaluate('(img) => img.decode()')
                     expect(thread.locator('.working')).to_have_count(0)
 
-                    # The reviewer replies in the thread, then resolves it.
+                    # Open conversations can fold without resolving or discarding a draft.
                     thread.get_by_role('button', name='Reply...').click()
+                    thread.locator('textarea').fill('Draft before collapse')
+                    thread.get_by_role('button', name='Hide conversation', exact=True).click()
+                    expect(thread.locator('.review-comment')).to_have_count(0)
+                    expect(card.locator('.comment-count')).to_have_text('1')
+                    thread.get_by_role('button', name='Show conversation', exact=True).click()
+                    expect(thread.locator('textarea')).to_have_value('Draft before collapse')
+
+                    # The reviewer replies in the thread, then resolves it.
                     thread.locator('textarea').fill('Thanks!')
                     thread.get_by_role('button', name='Comment', exact=True).click()
                     expect(thread.locator('.review-comment')).to_have_count(3)
@@ -156,6 +170,23 @@ def main():
                     api('/api/comments', 'POST', {'doc': DOC, 'body': 'Rename f1?', 'author': 'Reviewer', 'item': 'app.py:R4'})
                     expect(card.locator('.detached-threads')).to_contain_text('Line 4', timeout=8000)
                     expect(card.locator('.detached-threads .rc-body')).to_have_text('Rename f1?')
+
+                    # An entire file can be discussed without selecting a code line.
+                    card.get_by_role('button', name='Add a file comment').click()
+                    file_form = card.locator('.file-comment-form')
+                    expect(file_form.locator('textarea')).to_be_focused()
+                    file_form.locator('textarea').fill('Can we cover the whole module in an integration test?')
+                    file_form.get_by_role('button', name='Comment', exact=True).click()
+                    file_thread = card.locator('.file-threads .thread-wrap')
+                    expect(file_thread.locator('.rc-body')).to_contain_text('whole module')
+                    file_comment = next(t for t in api('/api/comments?doc=' + DOC) if t['item'] == 'app.py:file')
+                    file_thread.get_by_role('button', name='Hide conversation', exact=True).click()
+                    expect(file_thread.locator('.rc-body')).to_have_count(0)
+                    page.get_by_role('button', name='Split', exact=True).click()
+                    file_thread.get_by_role('button', name='Show conversation', exact=True).click()
+                    api(f"/api/comments/{file_comment['id']}/replies", 'POST',
+                        {'body': 'I will add that test.', 'author': 'Codex', 'agent': True})
+                    expect(file_thread.locator('.rc-body').last).to_have_text('I will add that test.', timeout=8000)
 
                     assert not errors, errors
                     browser.close()

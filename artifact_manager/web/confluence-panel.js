@@ -4,23 +4,6 @@
   if (!panel) return;
   const list = panel.querySelector('#c-list');
   const doc = document.body.dataset.doc;
-  function followEditor(event) {
-    const area = event.target;
-    if (!area.matches('textarea')) return;
-    // Wait until the original auto-grow handler has measured the new height.
-    requestAnimationFrame(() => {
-      if (document.activeElement !== area) return;
-      const rect = area.getBoundingClientRect();
-      const top = panel.querySelector('.c-head').getBoundingClientRect().bottom;
-      const bottom = area.closest('.c-compose') ? panel.getBoundingClientRect().bottom : panel.querySelector('.c-compose').getBoundingClientRect().top;
-      if (rect.bottom > bottom) panel.scrollTop += rect.bottom - bottom + 4;
-      else if (rect.top < top) panel.scrollTop -= top - rect.top + 4;
-      if (area.selectionStart === area.value.length) area.scrollTop = area.scrollHeight;
-    });
-  }
-  panel.addEventListener('focusin', followEditor);
-  panel.addEventListener('input', followEditor);
-
   const choices = ['👍','❤️','🎉','👀'];
   const author = () => (localStorage.getItem('cf-author') || 'You').trim() || 'You';
   let threads = [], reactions = {}, seq = 0;

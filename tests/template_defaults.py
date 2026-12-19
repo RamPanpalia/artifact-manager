@@ -107,6 +107,51 @@ def check_comments(browser, base):
     page.close()
 
 
+def check_codex_avatar(browser, base):
+    page = browser.new_page()
+    page.goto(base + '/confluence-docs/sample.html')
+    response = page.request.post(base + '/api/comments', data={'doc': 'sample', 'body': 'Review this'})
+    assert response.ok, response.text()
+    thread_id = response.json()['id']
+    response = page.request.post(base + f'/api/comments/{thread_id}/replies',
+                                 data={'author': 'Codex', 'agent': True, 'body': 'Reviewed'})
+    assert response.ok, response.text()
+    page.reload()
+    reply = page.locator('.c-reply', has_text='Reviewed')
+    expect(reply.locator('.c-who b')).to_have_text('Codex')
+    logo = reply.locator('.cf-avatar[title="Codex"] img')
+    expect(logo).to_have_attribute('src', '/codex.svg')
+    logo.evaluate('(img) => img.decode()')
+    page.close()
+
+
+def check_copied_confluence_editor_scroll(browser, base):
+    page = browser.new_page(viewport={'width': 1280, 'height': 620})
+    page.goto(base + '/pages/confluence-copy/demo.html')
+    for i in range(8):
+        response = page.request.post(base + '/api/comments',
+                                     data={'doc': 'confluence-copy--demo', 'body': f'Review note {i}'})
+        assert response.ok, response.text()
+    page.reload()
+    panel = page.locator('#c-panel')
+    if not panel.is_visible():
+        page.locator('#panel-btn').click()
+    reply = panel.locator('.c-card', has_text='Review note 0')
+    reply.get_by_role('button', name='Reply', exact=True).click()
+    area = reply.locator('textarea')
+    area.fill('A longer reply\n' * 35)
+    area.press('End')
+    area.press('x')
+    expect(area).to_be_focused()
+    page.wait_for_function('''() => {
+        const area = document.activeElement;
+        const composer = document.querySelector('.c-compose');
+        return area.getBoundingClientRect().bottom <= composer.getBoundingClientRect().top + 1 &&
+          area.scrollHeight - area.clientHeight - area.scrollTop <= 2;
+    }''', timeout=3500)
+    page.close()
+
+
 def main():
     with tempfile.TemporaryDirectory() as workspace:
         root = Path(workspace)
@@ -117,6 +162,14 @@ def main():
         for key, (_, html) in PAGES.items():
             (pack / (key + '.html')).write_text(html, encoding='utf-8')
             (root / (key + '.html')).write_text(html, encoding='utf-8')
+        confluence = root / 'templates' / 'confluence-copy'
+        confluence.mkdir()
+        (confluence / 'template.json').write_text(json.dumps({
+            'name': 'Confluence copy', 'version': 1, 'sidebar': 'own',
+            'pages': [{'id': 'demo', 'title': 'Demo', 'file': 'demo.html'}],
+        }))
+        source = ROOT / 'artifact_manager' / 'templates' / 'confluence-doc' / 'sample.html'
+        (confluence / 'demo.html').write_bytes(source.read_bytes())
         server = make_server(0, Catalog(root / 'templates'), Comments(root / 'comments.sqlite3'))
         server.RequestHandlerClass.log_message = lambda *args: None
         worker = threading.Thread(target=server.serve_forever, daemon=True)
@@ -126,6 +179,8 @@ def main():
                 browser = pw.chromium.launch(executable_path=os.getenv('PLAYWRIGHT_CHROMIUM_PATH') or None)
                 try:
                     base = f'http://127.0.0.1:{server.server_port}'
+                    check_copied_confluence_editor_scroll(browser, base)
+                    check_codex_avatar(browser, base)
                     check_navigation(browser, base)
                     check_unchanged(browser, base, root)
                     check_comments(browser, base)

@@ -85,7 +85,10 @@ artifact-manager comment status <doc> <open|requested|changed|resolved|ignored> 
 artifact-manager comment items <doc>
 ```
 
-## 5. GitHub diff pages (line comments on local changes)
+## 5. GitHub diff pages (file and line comments on local changes)
+
+The **Add a file comment** button in a file header starts a discussion about the whole file.
+Its item key is `<path>:file`. Use the plus beside a line to comment on a specific location.
 
 The GitHub diff page (`/pages/github-diff/local.html`) shows local changes in the repository the server was started in, and the user comments on lines the way they do on a GitHub pull request. The menu button beside its heading lists what it can show: each worktree's uncommitted changes, and each branch compared with the base branch (`main` or `master`). Each of these views has its own comments. Their group is "GitHub diff", and their comments arrive as:
 
