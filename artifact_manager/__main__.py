@@ -64,6 +64,7 @@ def serve(args, parser):
     from .server import make_server
     from .storage import Comments
 
+    args.repo = args.repo or Path.cwd()
     if args.port and running(args.port):
         # One server for every session and project: add this repository to it instead of starting another.
         return register(args.port, args.repo)
@@ -106,6 +107,8 @@ def restart(args, parser):
                 sys.exit(f"artifact-manager: the server on port {args.port} (pid {info.get('pid')}) did not stop.")
             time.sleep(0.2)
         print(f"Stopped the server on port {args.port} (pid {info.get('pid')}).", flush=True)
+        if args.repo is None and info.get("repo"):
+            args.repo = Path(info["repo"])   # keep the repository it was reviewing unless --repo says otherwise
     serve(args, parser)
 
 
@@ -127,7 +130,8 @@ def build_parser():
     s.add_argument("--port", type=int, default=8877, help="loopback HTTP port (default: 8877)")
     s.add_argument("--workspace", type=Path, default=Path.home() / ".artifact-manager",
                    help="local data directory (default: ~/.artifact-manager)")
-    s.add_argument('--repo', type=Path, default=Path.cwd(), help='Git checkout to review (default: current directory)')
+    s.add_argument('--repo', type=Path, default=None,
+                   help='Git checkout to review (default: current directory; for restart, the one being reviewed)')
     s.set_defaults(run=serve)
     r = subparsers.add_parser("restart", help="restart the server with this checkout's code, on the same port")
     for action in s._actions[1:]:
