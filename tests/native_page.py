@@ -19,7 +19,7 @@ from artifact_manager.server import make_server
 from artifact_manager.storage import Comments
 
 VIEWER = ROOT / 'research/confluence-docs/assets/viewer'
-PATH = '/confluence-docs/sample.html'
+PATH = '/pages/confluence-doc/sample.html'
 PAGE = dict(kind='doc', doc='sample', file=PATH[1:], group='Samples', title='Sample page')
 
 

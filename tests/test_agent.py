@@ -44,7 +44,8 @@ class AgentCommandTests(unittest.TestCase):
         return result.stdout
 
     def watcher(self, *args):
-        process = subprocess.Popen([sys.executable, '-u', '-m', 'artifact_manager', 'watch', '--group', 'Samples',
+        args = args if '--doc' in args else ('--group', 'Samples', *args)
+        process = subprocess.Popen([sys.executable, '-u', '-m', 'artifact_manager', 'watch',
                                     '--port', self.port, *args], stdout=subprocess.PIPE, text=True, env=self.env)
         lines = queue.Queue()
         threading.Thread(target=lambda: [lines.put(line.rstrip('\n')) for line in process.stdout], daemon=True).start()
@@ -68,22 +69,35 @@ class AgentCommandTests(unittest.TestCase):
 
     def test_watch_and_answer(self):
         old = self.api('/api/comments', 'POST', {'doc': 'sample', 'body': 'Waiting from before', 'quote': 'Heading'})
-        self.assertIn('Samples — 4 page(s), 1 unanswered, not watched', self.cli('watch', '--list', '--port', self.port))
+        listed = self.cli('watch', '--list', '--port', self.port)
+        self.assertIn('Samples — 4 page(s), 1 unanswered', listed)
+        self.assertIn('    sample  not watched', listed)
 
         _, lines = self.watcher('--session', 'one')
-        self.assertEqual(lines.get(timeout=10), "WATCHING 'Samples' as session one")
+        self.assertTrue(lines.get(timeout=10).startswith("WATCHING 4 artifact(s) as session one: "))
         self.assertEqual(lines.get(timeout=10),
                          f"UNHANDLED NEW COMMENT [sample] id={old['id']} by Reviewer on 'Heading': Waiting from before")
         new = self.api('/api/comments', 'POST', {'doc': 'pr-review--self', 'body': 'Make the change.', 'item': 'c1'})
         self.assertEqual(lines.get(timeout=10),
                          f"NEW COMMENT [pr-review--self] id={new['id']} by Reviewer on 'item c1': Make the change.")
-        # The page shows which agent is answering this group.
-        self.assertEqual(self.api('/api/leases')['Samples']['agent_author'], 'Claude')
+        # The page shows which agent is answering it.
+        leases = self.api('/api/leases')
+        self.assertEqual(leases['pr-review--self']['agent_author'], 'Claude')
+        self.assertEqual(leases['Samples']['session'], 'one')  # by group too, for pages that ask that way
+        self.assertIn('    sample  watched by one', self.cli('watch', '--list', '--port', self.port))
 
-        # A second session cannot take the group without --take-over.
-        process, other = self.watcher('--session', 'two')
-        self.assertTrue(other.get(timeout=10).startswith("GROUP HELD 'Samples' is watched by session one"))
+        # One session per artifact: a second session can't watch one of them without --take-over...
+        process, other = self.watcher('--doc', 'pr-review--self', '--session', 'two')
+        self.assertTrue(other.get(timeout=10).startswith("ARTIFACT HELD pr-review--self is watched by session one"))
         self.assertEqual(process.wait(timeout=10), 2)
+        self.assertNotIn('github-diff--local', self.api('/api/leases'))
+        # ...but it can watch other artifacts, as many as it likes.
+        _, third = self.watcher('--doc', 'github-diff--local', '--doc', 'github-diff--local@br.main',
+                                '--session', 'three')
+        self.assertEqual(third.get(timeout=10),
+                         'WATCHING 2 artifact(s) as session three: github-diff--local, github-diff--local@br.main')
+        leases = self.api('/api/leases')
+        self.assertEqual((leases['github-diff--local']['session'], leases['sample']['session']), ('three', 'one'))
 
         self.assertEqual(self.cli('comment', '--port', self.port, 'reply', new['id'], 'Done: reused the key.').strip(),
                          'replies: 1')
@@ -107,9 +121,10 @@ class AgentCommandTests(unittest.TestCase):
                                 env=self.env, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(), [
-            "WATCHING 'Samples' as session polling",
+            "WATCHING 4 artifact(s) as session polling: artifact-template-1--sample, sample, pr-review--self, "
+            "pr-review--teammate",
             f"UNHANDLED NEW COMMENT [sample] id={waiting['id']} by Reviewer on '(page)': Still open"])
-        self.assertEqual(self.api('/api/leases'), {})  # --once leaves the group free for the next session
+        self.assertEqual(self.api('/api/leases'), {})  # --once leaves the artifacts free for the next session
         guide = self.cli('guide')
         self.assertIn('# Artifact Manager: guide for coding agents', guide)
         self.assertIn('artifact-manager comment reply', guide)

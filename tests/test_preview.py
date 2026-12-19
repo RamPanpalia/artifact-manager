@@ -71,6 +71,38 @@ class PreviewTests(unittest.TestCase):
         self.assertIn(b'<div id="content">\n<h1>Custom template content</h1>', content)
         self.assertIn(b'<script src="/template-nav.js" data-template="test-notes" data-page="demo" defer>', content)
         self.assertEqual(json.loads(self.request('/api/comments?doc=test-notes--demo')[2]), [])
+        # Its comment group shows as a chip in the panel header (click copies it), as on Confluence pages.
+        self.assertIn(b'<h5>Comments</h5><div class="cf-meta am-group-slot" id="cf-meta"></div>', content)
+        self.assertNotIn(b'am-group-slot', self.request('/pages/pr-review/self.html')[2])  # has its own header
+
+    def test_pages_made_from_a_bundled_template_join_it(self):
+        """A workspace folder named after a bundled template adds pages to it: /pages/<template>/<page>.html."""
+        folder = self.root / 'templates' / 'confluence-doc'
+        folder.mkdir(parents=True)
+        sample = (Path(__file__).parents[1] / 'artifact_manager/templates/confluence-doc/sample.html').read_text(encoding='utf-8')
+        (folder / 'checkout-retries.html').write_text(sample.replace('data-doc="sample"', 'data-doc="x"'), encoding='utf-8')
+        (folder / 'template.json').write_text(json.dumps({'pages': [
+            {'id': 'checkout-retries', 'title': 'Checkout retries', 'file': 'checkout-retries.html'}]}), encoding='utf-8')
+        catalog = json.loads(self.request('/api/catalog')[2])
+        confluence, = [t for t in catalog['templates'] if t['id'] == 'confluence-doc']
+        self.assertEqual(([p['id'] for p in confluence['pages']], confluence['name'], confluence['sidebar']),
+                         (['sample', 'checkout-retries'], 'Confluence doc', 'own'))
+        self.assertNotIn('checkout-retries', [t['id'] for t in catalog['templates']])
+        _, _, page = self.request('/pages/confluence-doc/checkout-retries.html')
+        self.assertIn(b'data-doc="confluence-doc--checkout-retries"', page)
+        pages = {p['doc']: p for p in json.loads(self.request('/api/pages')[2])}
+        self.assertEqual(pages['confluence-doc--checkout-retries']['kind'], 'doc')  # listed in the Confluence sidebar
+        # The sample keeps working, at the same kind of address; its earlier one redirects there.
+        self.assertEqual(self.request('/pages/confluence-doc/sample.html')[0], 200)
+        with urlopen(self.url + '/confluence-docs/sample.html', timeout=3) as response:
+            self.assertEqual(response.url, self.url + '/pages/confluence-doc/sample.html')
+        # A page id the template already has is refused, and the template is left as it was.
+        (folder / 'template.json').write_text(json.dumps({'pages': [
+            {'id': 'sample', 'title': 'Again', 'file': 'checkout-retries.html'}]}), encoding='utf-8')
+        catalog = json.loads(self.request('/api/catalog')[2])
+        self.assertIn('already used', catalog['warnings'][0]['error'])
+        confluence, = [t for t in catalog['templates'] if t['id'] == 'confluence-doc']
+        self.assertEqual([p['title'] for p in confluence['pages']], ['Sample page'])
 
     def test_template_options(self):
         pack = self.root / 'templates' / 'checklist'
@@ -97,7 +129,7 @@ class PreviewTests(unittest.TestCase):
         self.assertNotIn(b'pr-review--self', copied)
         self.call('/api/comments', 'POST', {'doc': 'reviews--pr-7', 'body': 'Make the change.', 'item': 'c1'})
         self.assertEqual(self.call('/api/comments?doc=pr-review--self'), [])
-        _, _, confluence = self.request('/confluence-docs/sample.html')
+        _, _, confluence = self.request('/pages/confluence-doc/sample.html')
         self.assertNotIn(b'template-nav.js', confluence)
         # An invalid option is reported, not served.
         (pack / 'template.json').write_text(json.dumps({**manifest, 'sidebar': 'left'}), encoding='utf-8')

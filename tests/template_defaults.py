@@ -109,7 +109,7 @@ def check_comments(browser, base):
 
 def check_codex_avatar(browser, base):
     page = browser.new_page()
-    page.goto(base + '/confluence-docs/sample.html')
+    page.goto(base + '/pages/confluence-doc/sample.html')
     response = page.request.post(base + '/api/comments', data={'doc': 'sample', 'body': 'Review this'})
     assert response.ok, response.text()
     thread_id = response.json()['id']

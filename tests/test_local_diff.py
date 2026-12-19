@@ -220,6 +220,25 @@ class LocalDiffTests(unittest.TestCase):
         self.assertIn(' line 19999', one['files'][0]['patch'])
         self.assertEqual(local_diff.snapshot(self.root, full_context=True, only='../etc/passwd')['files'], [])
 
+    def test_base_is_the_remote_main(self):
+        self.git('checkout', '-qb', 'main')
+        self.put('a.txt', b'one\n')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'pushed')
+        remote = self.root.parent / 'remote.git'
+        subprocess.run(['git', 'init', '-q', '--bare', str(remote)], check=True, capture_output=True)
+        self.git('remote', 'add', 'origin', str(remote))
+        self.git('push', '-q', 'origin', 'main')
+        self.put('a.txt', b'two\n')
+        self.git('commit', '-qam', 'not pushed yet')
+        listed = local_diff.targets(self.root)
+        self.assertEqual(listed['base'], 'origin/main')
+        main = next(t for t in listed['targets'] if t['id'] == 'br.main')
+        self.assertEqual(main['commits'], 1)
+        view = local_diff.snapshot_target(self.root, 'br.main')
+        self.assertEqual([c['subject'] for c in view['commits']], ['not pushed yet'])
+        self.assertIn('+two', view['files'][0]['patch'])
+
     def test_limits(self):
         self.put('large', b'1234567890\n' * 2000)
         with patch.object(local_diff, '_PATCH_BYTES', 512):

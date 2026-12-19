@@ -23,6 +23,16 @@ class Catalog:
         version = manifest["version"]
         if not isinstance(name, str) or not name.strip() or len(name) > 100 or type(version) is not int or version < 1:
             raise ValueError("invalid template metadata")
+        pages = self._load_pages(folder, manifest)
+        options = {}
+        for key, allowed in OPTIONS.items():
+            options[key] = manifest.get(key, allowed[0])
+            if options[key] not in allowed:
+                raise ValueError(f"{key} must be one of: {', '.join(allowed)}")
+        return name.strip(), version, pages, options
+
+    @staticmethod
+    def _load_pages(folder, manifest):
         pages = {}
         for page in manifest["pages"]:
             key, title, filename = page["id"], page["title"], page["file"]
@@ -36,12 +46,7 @@ class Catalog:
             pages[key] = (title.strip(), path)
         if not pages:
             raise ValueError("template has no preview pages")
-        options = {}
-        for key, allowed in OPTIONS.items():
-            options[key] = manifest.get(key, allowed[0])
-            if options[key] not in allowed:
-                raise ValueError(f"{key} must be one of: {', '.join(allowed)}")
-        return name.strip(), version, pages, options
+        return pages
 
     def discover(self):
         packs, errors = {}, []
@@ -52,8 +57,20 @@ class Catalog:
                 if not folder.is_dir():
                     continue
                 try:
-                    if folder.is_symlink() or folder.resolve().parent != root.resolve() or folder.name in packs:
-                        raise ValueError("duplicate or external template folder")
+                    if folder.is_symlink() or folder.resolve().parent != root.resolve():
+                        raise ValueError("external template folder")
+                    if root != BUILTINS and folder.name in packs:
+                        # Pages made from a bundled template: the workspace folder named after it adds its
+                        # pages to that template (its template.json needs only "pages"), so they are served
+                        # at /pages/<template>/<page>.html with the template's settings.
+                        name, version, pages, options = packs[folder.name]
+                        manifest = json.loads((folder / "template.json").read_text(encoding="utf-8"))
+                        added = self._load_pages(folder, manifest)
+                        if set(added) & set(pages):
+                            raise ValueError("page id already used by the template: "
+                                             + ", ".join(sorted(set(added) & set(pages))))
+                        packs[folder.name] = (name, version, {**pages, **added}, options)
+                        continue
                     packs[folder.name] = self._load_pack(folder)
                 except (OSError, ValueError, KeyError, TypeError) as error:
                     if root == BUILTINS:

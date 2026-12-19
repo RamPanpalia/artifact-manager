@@ -61,9 +61,12 @@ def targets(repo):
         status = _run(path, 'status', '--porcelain=v1', '--untracked-files=normal')
         worktrees.append({'path': path, 'name': path.name, 'branch': branch,
                           'changes': None if status is None else len(status.splitlines())})
+    # The base is the remote's main branch, as on GitHub: a branch's diff is what its pull request would
+    # show, and local main shows the commits not pushed yet. It is the remote as of the last fetch (this
+    # never fetches). Without a remote, the local main branch.
     base = None
     head = _run(root, 'symbolic-ref', '-q', '--short', 'refs/remotes/origin/HEAD', codes=(0, 1))
-    for candidate in ([head] if head else []) + ['main', 'master', 'origin/main', 'origin/master']:
+    for candidate in ([head] if head else []) + ['origin/main', 'origin/master', 'main', 'master']:
         if _run(root, 'rev-parse', '--verify', '-q', candidate + '^{commit}', codes=(0, 1)):
             base = candidate
             break

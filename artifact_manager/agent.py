@@ -1,11 +1,14 @@
-"""Agent-side commands: watch a group's comments and answer them.
+"""Agent-side commands: watch artifacts' comments and answer them.
 
 These talk to a running Artifact Manager over the same local API as the original docs viewer's
 scripts (watch_comments.py and comment.py), with the same output, so an agent's instructions carry over.
 
-    artifact-manager watch --group "<group>" --session <id> [--take-over]   # one line per new comment
+    artifact-manager watch --doc <doc> [--doc <doc>...] --session <id> [--take-over]   # one line per new comment
+    artifact-manager watch --group "<group>" --session <id>     # every page of a group, including later ones
     artifact-manager watch --group "<group>" --session <id> --once            # print what is waiting, then exit
-    artifact-manager watch --list                                           # groups, pages, unanswered, owner
+    artifact-manager watch --list                                # groups, pages, unanswered, who watches each
+
+Each artifact (page) is answered by one session; one session can watch many.
     artifact-manager guide                                                  # how agents should use all this
     artifact-manager comment reply <comment_id> "<text>" [--to-latest]
     artifact-manager comment addressed|resolve|working <comment_id>
@@ -83,10 +86,12 @@ def list_groups(client):
     for page in pages:
         groups.setdefault(page["group"] or "(no group)", []).append(page["doc"])
     for group, docs in sorted(groups.items()):
-        lease = leases.get(group)
-        owner = "watched by %s (%ss ago)" % (lease["session"], lease["age"]) if lease else "not watched"
         open_count = sum(1 for c in comments if c["doc"] in docs and unanswered(c))
-        print("%s — %d page(s), %d unanswered, %s\n    %s" % (group, len(docs), open_count, owner, ", ".join(docs)))
+        print("%s — %d page(s), %d unanswered" % (group, len(docs), open_count))
+        for doc in docs:
+            lease = leases.get(doc)
+            owner = "watched by %s (%ss ago)" % (lease["session"], lease["age"]) if lease else "not watched"
+            print("    %s  %s" % (doc, owner))
 
 
 def events(comments, docs):
@@ -111,54 +116,90 @@ def events(comments, docs):
     return out, pending
 
 
-def watch(client, group, session, take_over, once=False, codex=None):
-    def claim(force):
-        return client.call("POST", "/api/leases", {"group": group, "session": session, "take_over": force,
-                                                  "agent_author": "Codex" if codex else agent_author()})
+def watch(client, group, session, take_over, once=False, codex=None, docs=()):
+    """Watch the comments of some artifacts: the given docs, and every page of `group` (new ones too).
+
+    Each artifact is answered by one session. Asking for one another session watches fails with
+    ARTIFACT HELD, unless --take-over; while watching, artifacts that appear in the group later are
+    added, or reported as SKIPPED when another session already watches them.
+    """
+    author = "Codex" if codex else agent_author()
+    fixed = list(dict.fromkeys(docs))
+
+    def wanted(pages):
+        return fixed + [p["doc"] for p in pages if group and p["group"] == group and p["doc"] not in fixed]
+
+    def claim(names, force=False, partial=False):
+        return client.call("POST", "/api/leases", {"docs": names, "session": session, "take_over": force,
+                                                  "partial": partial, "agent_author": author})
 
     def release(*_):
         try:
-            client.call("DELETE", "/api/leases?" + urllib.parse.urlencode({"group": group, "session": session}))
+            client.call("DELETE", "/api/leases?" + urllib.parse.urlencode({"session": session}))
         finally:
             sys.exit(0)
 
-    status, result = claim(take_over)
+    names = wanted(client.ok("GET", "/api/pages"))
+    if not names:
+        sys.exit("Nothing to watch: no pages in group %r. Name artifacts with --doc." % group)
+    status, result = claim(names, take_over)
     if status == 409:
-        print("GROUP HELD %r is watched by session %s (active %ss ago); not watching. Re-run with --take-over to take it."
-              % (group, result["held_by"], result["age"]), flush=True)
+        for doc, lease in result["held"].items():
+            print("ARTIFACT HELD %s is watched by session %s (active %ss ago)" % (doc, lease["session"], lease["age"]),
+                  flush=True)
+        print("Not watching. Each artifact is answered by one session: leave these out, or re-run with --take-over "
+              "to take them.", flush=True)
         sys.exit(2)
-    print("WATCHING %r as session %s%s" % (group, session,
-          " (taken over from %s)" % result["previous"] if result.get("previous") else ""), flush=True)
+    if status >= 400:
+        sys.exit("error %d: %s" % (status, result.get("error", result)))
+    held = list(result["granted"])
+    taken = " (taken over: %s)" % ", ".join("%s from %s" % kv for kv in result["previous"].items()) \
+        if result.get("previous") else ""
+    print("WATCHING %d artifact(s) as session %s%s: %s" % (len(held), session, taken, ", ".join(held)), flush=True)
     signal.signal(signal.SIGTERM, release)
     signal.signal(signal.SIGINT, release)
 
-    seen, down, renewed = None, False, time.time()
+    seen, reported, skipped, down, renewed = set(), set(), set(), False, time.time()
     while True:
         try:
+            pages = client.call("GET", "/api/pages")[1]
             if time.time() - renewed >= RENEW_EVERY:
-                status, result = claim(False)
-                if status == 409:
-                    print("LOST %r to session %s; stopping. Don't reply on this group from this session."
-                          % (group, result["held_by"]), flush=True)
-                    sys.exit(3)
+                status, result = claim(wanted(pages), partial=True)
+                if status < 400:
+                    for doc, lease in result["held"].items():
+                        if doc in held:
+                            print("LOST %s to session %s; stop answering its comments from this session."
+                                  % (doc, lease["session"]), flush=True)
+                        elif doc not in skipped:
+                            print("SKIPPED %s: session %s watches it." % (doc, lease["session"]), flush=True)
+                        skipped.add(doc)
+                    added = [d for d in result["granted"] if d not in held]
+                    if added:
+                        print("WATCHING also %s" % ", ".join(added), flush=True)
+                    held = list(result["granted"])
+                    if not held:
+                        print("LOST every artifact; stopping.", flush=True)
+                        sys.exit(3)
                 renewed = time.time()
-            docs = {p["doc"] for p in client.call("GET", "/api/pages")[1] if p["group"] == group}
             comments = client.call("GET", "/api/comments")[1]
             if down:
                 print("server back up", flush=True)
                 down = False
             if codex:
-                codex.deliver(comments, docs)
+                codex.deliver(comments, set(held))
             else:
-                current, pending = events(comments, docs)
-                if seen is None:
+                fresh = [d for d in held if d not in reported]
+                if fresh:  # newly watched artifacts: report what was already waiting, not their whole history
+                    current, pending = events(comments, set(fresh))
                     for key in pending:
                         print("UNHANDLED " + current[key].replace("\n", " "), flush=True)
-                else:
-                    for key, line in current.items():
-                        if key not in seen:
-                            print(line.replace("\n", " "), flush=True)
-                seen = set(current) | (seen or set())
+                    seen |= set(current)
+                    reported |= set(fresh)
+                current, _ = events(comments, set(held))
+                for key, line in current.items():
+                    if key not in seen:
+                        print(line.replace("\n", " "), flush=True)
+                seen |= set(current)
             if once:
                 release()
         except SystemExit:
@@ -218,9 +259,11 @@ def add_parsers(subparsers):
                               description="Stream new comments and replies for one group of pages, one line per "
                               "event. On start it also reports anything still unanswered. Only one session answers "
                               "a group: the watcher holds a lease on it.")
-    w.add_argument("--group", help="the data-group of the pages to watch")
+    w.add_argument("--doc", action="append", default=[], metavar="DOC",
+                   help="an artifact to watch, by its comment id (data-doc); repeat for several")
+    w.add_argument("--group", help="watch every page of this group (data-group), including pages added later")
     w.add_argument("--session", help="a stable id for this agent session, the same on every re-arm")
-    w.add_argument("--take-over", action="store_true", help="take the group from the session holding it")
+    w.add_argument("--take-over", action="store_true", help="take the artifacts from the session watching them")
     w.add_argument("--list", action="store_true", help="list groups, their pages, unanswered comments and owner")
     w.add_argument("--once", action="store_true",
                    help="print what is waiting and exit (for agents that cannot stream a background process)")
@@ -263,8 +306,8 @@ def add_parsers(subparsers):
 
 def run_watch(args, parser):
     client = Client(args.port)
-    if args.codex_thread and (args.list or args.once or not args.group):
-        parser.error("--codex-thread requires --group and cannot be combined with --list or --once")
+    if args.codex_thread and (args.list or args.once or not (args.group or args.doc)):
+        parser.error("--codex-thread requires --group or --doc and cannot be combined with --list or --once")
     if args.list:
         return list_groups(client)
     if args.codex_thread:
@@ -279,10 +322,10 @@ def run_watch(args, parser):
             codex.request()
         except RuntimeError as error:
             sys.exit(f"Could not attach to Codex: {error}")
-        return watch(client, args.group, args.session or thread_id, args.take_over, codex=codex)
-    if not args.group or not args.session:
-        parser.error("watch needs --group and --session (or --list)")
-    watch(client, args.group, args.session, args.take_over, args.once)
+        return watch(client, args.group, args.session or thread_id, args.take_over, codex=codex, docs=args.doc)
+    if not (args.group or args.doc) or not args.session:
+        parser.error("watch needs --session and --group or --doc (or --list)")
+    watch(client, args.group, args.session, args.take_over, args.once, docs=args.doc)
 
 
 def run_comment(args, parser):

@@ -70,6 +70,10 @@ aside{min-width:0;display:flex;flex-direction:column;max-height:calc(100dvh - 24
 #tree .tree-visual.folder{color:#54aeff}
 #tree .tree-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tree .tree-status{display:flex;flex:none;margin-left:auto}
+#tree .tree-comments{display:inline-flex;align-items:center;gap:3px;flex:none;margin-left:auto;font-size:12px;line-height:16px;color:var(--muted)}
+#tree .tree-comments[hidden]{display:none}
+#tree .tree-comments svg{width:12px;height:12px}
+#tree .tree-comments:not([hidden])+.tree-status{margin-left:8px}
 #tree .tree-status.added,#tree .tree-status.untracked{color:#1a7f37}
 #tree .tree-status.modified{color:#9a6700}
 #tree .tree-status.deleted{color:#d1242f}
@@ -107,7 +111,7 @@ aside{min-width:0;display:flex;flex-direction:column;max-height:calc(100dvh - 24
 tr.thread-row > td,tr.new-comment-row > td{padding:8px;background:transparent;border-top:1px solid var(--line);border-bottom:1px solid var(--line);white-space:normal;color:var(--ink);font:14px/21px -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
 .thread-wrap{max-width:780px}
 .review-thread{border:1px solid var(--line);border-radius:6px;background:var(--canvas)}
-.rt-head{display:flex;align-items:center;gap:8px;padding:8px;background:var(--soft);border-radius:6px 6px 0 0}
+.rt-head{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;background:var(--soft);border-radius:6px 6px 0 0}
 .review-thread:not(:has(.rc-list)) .rt-head{border-radius:5px}
 .rt-chevron{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
 .rt-chevron:hover,.rt-chevron:focus-visible{background:rgba(129,139,152,.15)}
@@ -128,6 +132,7 @@ tr.thread-row > td,tr.new-comment-row > td{padding:8px;background:transparent;bo
 .avatar{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;margin-right:4px;border-radius:50%;color:#fff;box-shadow:0 0 0 1px rgba(31,35,40,.15);font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .avatar.agent{background:#59636e}.avatar.claude{background:#d97757}.avatar.openai{background:#10a37f}
 .avatar.codex{background:transparent;box-shadow:none}
+.avatar.claude{color:#fff}.avatar .claude-mark{display:block;width:62%;height:62%}.avatar.openai img{display:block;width:70%;height:70%}
 .avatar.codex img{display:block;width:100%;height:100%}
 .rc-menu{position:relative}
 .rc-dots{display:grid;place-items:center;width:24px;height:21px;padding:0 4px;color:var(--muted);list-style:none;cursor:pointer;border-radius:6px}
@@ -311,6 +316,13 @@ header.pr-header{display:block;padding:0;margin:0 0 16px;border:0}
 .state-open{display:inline-flex;align-items:center;gap:4px;padding:5px 12px;font-size:14px;font-weight:500;line-height:20px;color:#fff;background:#1f883d;border-radius:2em}
 .state-open svg{color:#fff}
 .pr-summary strong{color:var(--ink);font-weight:600}
+/* The comment group (click copies it, for telling an agent which comments to read); the dot is green while a session answers this view's comments. */
+.grp-label{display:inline-flex;align-items:center;gap:6px;max-width:320px;height:24px;margin-left:auto;padding:0 10px;font-size:12px;font-weight:500;line-height:22px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:2em;cursor:pointer}
+.grp-label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grp-label i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--muted);opacity:.5}
+.grp-label.on i{background:#1a7f37;opacity:1;box-shadow:0 0 0 3px #dafbe1}
+.grp-label:hover{color:var(--ink);border-color:var(--muted)}
+.grp-label.copied{color:#1a7f37;border-color:#1a7f37}
 .commit-ref{font-size:12px;line-height:18px;padding:2px 6px}
 .pr-tabs{display:flex;align-items:center;gap:8px;min-height:48px;margin:0 0 16px;border-bottom:1px solid var(--line)}
 .pr-tab{position:relative;display:inline-flex;align-items:center;gap:8px;padding:0 8px;line-height:30px;font-size:14px;color:var(--ink);text-decoration:none;border-radius:6px}
@@ -368,7 +380,7 @@ header.pr-header{display:block;padding:0;margin:0 0 16px;border:0}
 </style>
 </head>
 <body><main>
-<header class="pr-header"><div class="pr-title-row"><span id="targets-slot"></span><h1 class="pr-title"><bdi id="pr-title">Files changed</bdi></h1><div class="pr-title-actions"><button type="button" class="btn" id="edit-title">Edit</button><button type="button" id="refresh">Refresh</button></div></div><form class="pr-title-form" id="title-form" hidden><input id="title-input" aria-label="Title" maxlength="256" autocomplete="off"><button type="submit" class="btn" id="title-save">Save</button><button type="button" class="btn-link" id="title-cancel">Cancel</button></form><div class="pr-meta"><span class="state-open" id="pr-state"></span><span class="pr-summary" id="pr-summary"></span></div></header><nav class="pr-tabs" aria-label="Pull request" role="tablist" id="pr-tabs"></nav><section class="pr-conversation" id="tab-conversation" role="tabpanel" hidden></section><section class="pr-commits" id="tab-commits" role="tabpanel" hidden></section><div id="tab-files" role="tabpanel">
+<header class="pr-header"><div class="pr-title-row"><span id="targets-slot"></span><h1 class="pr-title"><bdi id="pr-title">Files changed</bdi></h1><div class="pr-title-actions"><button type="button" class="btn" id="edit-title">Edit</button><button type="button" id="refresh">Refresh</button></div></div><form class="pr-title-form" id="title-form" hidden><input id="title-input" aria-label="Title" maxlength="256" autocomplete="off"><button type="submit" class="btn" id="title-save">Save</button><button type="button" class="btn-link" id="title-cancel">Cancel</button></form><div class="pr-meta"><span class="state-open" id="pr-state"></span><span class="pr-summary" id="pr-summary"></span><button type="button" class="grp-label" id="grp-label"><i></i><span></span></button></div></header><nav class="pr-tabs" aria-label="Pull request" role="tablist" id="pr-tabs"></nav><section class="pr-conversation" id="tab-conversation" role="tabpanel" hidden></section><section class="pr-commits" id="tab-commits" role="tabpanel" hidden></section><div id="tab-files" role="tabpanel">
 <div class="tools"><button type="button" id="tree-toggle" aria-controls="file-sidebar" aria-expanded="true" aria-label="Hide file tree" title="Hide file tree"><svg class="octicon octicon-sidebar-collapse when-open" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M6.823 7.823a.25.25 0 0 1 0 .354l-2.396 2.396A.25.25 0 0 1 4 10.396V5.604a.25.25 0 0 1 .427-.177Z"></path><path d="M1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25V1.75C0 .784.784 0 1.75 0ZM1.5 1.75v12.5c0 .138.112.25.25.25H9.5v-13H1.75a.25.25 0 0 0-.25.25ZM11 14.5h3.25a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25H11Z"></path></svg><svg class="octicon octicon-sidebar-expand when-closed" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="m4.177 7.823 2.396-2.396A.25.25 0 0 1 7 5.604v4.792a.25.25 0 0 1-.427.177L4.177 8.177a.25.25 0 0 1 0-.354Z"></path><path d="M0 1.75C0 .784.784 0 1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25H9.5v-13Zm12.5 13a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25H11v13Z"></path></svg></button><div class="counts" id="stats"></div><div class="switch" role="group" aria-label="Diff view"><button id="unified" aria-pressed="true">Unified</button><button id="split" aria-pressed="false">Split</button></div></div>
 <div role="status" id="announcement" class="sr"></div><p class="notice" id="notice" hidden></p>
 <div class="layout"><aside id="file-sidebar"><div id="tree-resize" role="separator" aria-label="Resize file tree" aria-orientation="vertical" aria-controls="file-sidebar" tabindex="0" title="Drag or use arrow keys to resize; double-click to reset"></div><h2 class="sr">File tree</h2><label class="sr" for="filter">Filter files</label><div class="tree-filter"><svg class="octicon octicon-search " viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"></path></svg><input type="search" id="filter" placeholder="Filter files…" autocomplete="off"></div><nav aria-label="Changed files" id="tree"></nav></aside><section aria-label="File diffs" id="cards"></section></div>
@@ -587,7 +599,9 @@ async function expandAll(f, box, button) {
 const TARGET=new URLSearchParams(location.search).get('target') || 'local';
 const TARGET_QUERY=TARGET==='local'?'':'target='+encodeURIComponent(TARGET);
 const BASE_DOC=document.body.dataset.doc || 'github-diff--local';
-const DOC=TARGET==='local'?BASE_DOC:BASE_DOC+'@'+TARGET, GROUP=document.body.dataset.group || 'GitHub diff';
+const DOC=TARGET==='local'?BASE_DOC:BASE_DOC+'@'+TARGET;
+// Another repository's views ("shop.br.x") are in their own group, "GitHub diff · shop", as /api/pages lists them.
+const GROUP=(g=>{ const first=TARGET.split('.')[0]; return ['local','wt','br'].includes(first)?g:g+' · '+first; })(document.body.dataset.group||'GitHub diff');
 let threads=[], threadsSnap='', agentName='';
 const drafts=new Map();          // thread id or "new:<item>" -> unsent text
 const previewCtx=new Map();      // editor key -> the lines a suggestion would replace
@@ -718,6 +732,22 @@ function avatar(name,agent) {
   if(agent && name==='Codex'){
     const icon=el('img'); icon.src='/codex.svg'; icon.alt='';
     a.classList.add('codex'); a.title=name; a.replaceChildren(icon);
+    return a;
+  }
+  if(agent && /^claude$/i.test(name||'')){
+    // Claude's mark (the same drawing as the Confluence pages use), white on Claude's orange.
+    const NS='http://www.w3.org/2000/svg', svg=document.createElementNS(NS,'svg'), g=document.createElementNS(NS,'g');
+    svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('aria-hidden','true'); svg.classList.add('claude-mark');
+    g.setAttribute('stroke','currentColor'); g.setAttribute('stroke-width','2.4'); g.setAttribute('stroke-linecap','round');
+    for(const [x1,y1,x2,y2] of [[12,3,12,21],[3,12,21,12],[5.6,5.6,18.4,18.4],[18.4,5.6,5.6,18.4]]){
+      const l=document.createElementNS(NS,'line'); l.setAttribute('x1',x1); l.setAttribute('y1',y1); l.setAttribute('x2',x2); l.setAttribute('y2',y2); g.append(l);
+    }
+    svg.append(g); a.classList.add('claude'); a.title=name; a.replaceChildren(svg);
+    return a;
+  }
+  if(agent && /^openai$/i.test(name||'')){
+    const icon=el('img'); icon.src='/openai-blossom-white.svg'; icon.alt='';
+    a.classList.add('openai'); a.title=name; a.replaceChildren(icon);
     return a;
   }
   let h=0; for(const c of name||'') h=(h*31+c.charCodeAt(0))%360;
@@ -897,8 +927,10 @@ function threadView(t) {
     const head=el('div','rt-head');
     chev.append(octicon(collapsed?'chevron-right':'chevron-down'));
     const summary=t.resolved?'This conversation was marked as resolved.':t.author+' · '+messages.length+(messages.length===1?' comment':' comments');
-    head.append(chev,el('span','rt-head-text',summary));
+    // On the right, where the open thread's collapse button is, so it doesn't move between the two states.
+    head.append(el('span','rt-head-text',summary));
     if(t.resolved) head.append(el('span','Label','Resolved'));
+    head.append(chev);
     box.append(head);
     if(collapsed) return box;
   }
@@ -1002,13 +1034,34 @@ function placeThreads(f,table) {
     body.prepend(list);
   });
 }
+// The file tree shows how many open conversations each file has, as GitHub's does.
+function markTreeComments(root=$('tree')) {
+  for(const link of root.querySelectorAll('a.tree-item[data-path]')){
+    const path=link.dataset.path, open=threads.filter(t=>!t.resolved && t.item && t.item.startsWith(path+':')).length;
+    const talk=link.querySelector('.tree-comments'); if(!talk) continue;
+    talk.hidden=!open; talk.querySelector('.tree-comment-count').textContent=open||'';
+    talk.title=open+(open===1?' open conversation':' open conversations');
+  }
+}
+const grpLabel=$('grp-label'), grpName=grpLabel.querySelector('span');
+grpName.textContent=GROUP;
+function showLease(lease) {
+  grpLabel.classList.toggle('on', !!lease);
+  grpLabel.title='Group: '+GROUP+' (click to copy)\n'+(lease ? 'Comments answered by session '+lease.session+' (active '+lease.age+'s ago)' : 'No session is watching this page\'s comments');
+}
+showLease(null);
+grpLabel.onclick=()=>{
+  const done=()=>{ grpName.textContent='Copied'; grpLabel.classList.add('copied'); setTimeout(()=>{ grpName.textContent=GROUP; grpLabel.classList.remove('copied'); },1200); };
+  try { navigator.clipboard.writeText(GROUP).then(done,()=>{}); } catch {}
+};
 async function loadThreads(force) {
   try {
     const [list,leases]=await Promise.all([commentApi('GET','/api/comments?doc='+encodeURIComponent(DOC)),commentApi('GET','/api/leases').catch(()=>({}))]);
-    agentName=(leases[GROUP]&&leases[GROUP].agent_author)||'';
+    agentName=(leases[DOC]&&leases[DOC].agent_author)||'';
+    showLease(leases[DOC]);
     const snap=JSON.stringify(list)+agentName+Math.floor(Date.now()/60000);
     if(!force && snap===threadsSnap) return;
-    threadsSnap=snap; threads=list;
+    threadsSnap=snap; threads=list; markTreeComments();
     // Keep the reader's focus and unsent text across the update.
     const active=document.activeElement, activeKey=active?.closest('.thread-wrap')?.dataset.thread;
     const selection=activeKey && active.matches('textarea')?[active.selectionStart,active.selectionEnd,active.selectionDirection]:null;
@@ -1170,7 +1223,9 @@ function fileTree(visible) {
       const status=el('span','tree-status '+f.status);status.append(octicon(STATUS_ICON[f.status]||'diff-modified'));
       visual.append(octicon('file'));
       link.title=f.path+' · '+f.status;link.setAttribute('aria-label',link.title);
-      link.href='#file-'+f.id;r.append(el('span','tree-toggle'),visual,el('span','tree-name',name),status);link.append(r);
+      const talk=el('span','tree-comments'); talk.hidden=true; talk.append(octicon('comment'),el('span','tree-comment-count'));
+      link.dataset.path=f.path;
+      link.href='#file-'+f.id;r.append(el('span','tree-toggle'),visual,el('span','tree-name',name),talk,status);link.append(r);
       links.set('file-'+f.id,link);
       link.addEventListener('click',e=>navigate(e,f,link));li.append(link);ul.append(li);
     }
@@ -1196,7 +1251,7 @@ function fileTree(visible) {
   const observer=new ResizeObserver(schedule);observer.observe(cards);
   window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);
   fileTree.cleanup=()=>{cards.removeEventListener('click',beforeCollapse);observer.disconnect();cancelAnimationFrame(frame);window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);};
-  schedule();return list(tree);
+  schedule();const built=list(tree);markTreeComments(built);return built;
 }
 function render() {
   const q=$('filter').value.trim().toLowerCase();
@@ -1227,7 +1282,7 @@ function prInfo() {
   const fallbackTitle=t.kind==='branch' ? (commits.length===1 ? commits[0].subject : humanize(t.name)) : 'Uncommitted changes';
   const fallbackBody=t.kind==='branch' && commits.length===1 ? commits[0].body : '';
   const author=description?.author || commits[0]?.author || me();
-  return {kind:t.kind||'uncommitted', name:t.name||'', branch:d.branch||'', base:d.base||'main', commits,
+  return {kind:t.kind||'uncommitted', name:t.name||'', branch:d.branch||'', base:(d.base||'main').replace(/^origin\//,''), commits,
           title:description?.title || fallbackTitle, body:description ? description.body : fallbackBody,
           author, when:description?.updated_at || commits[0]?.date || null};
 }

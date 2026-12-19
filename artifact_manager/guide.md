@@ -16,19 +16,25 @@ There is one server for every session and every project, always on the same port
 - `artifact-manager restart` stops the server and starts it again on the same port with the code of the folder you run it in. Use it only when you are changing Artifact Manager itself and the user wants to see your version; comments and the repository list are kept.
 - `artifact-manager repos` lists the repositories the server reviews (`--remove <slug>` to drop one).
 
-## 2. Watch a group for comments
+## 2. Watch your artifacts for comments
 
-Pages belong to a group (`data-group` on the page's `<body>`, or the template's name). `watch --list` shows each group, its pages, the unanswered comments, and which session is watching it. Watch the group of the pages you are working on, or the group the user names:
+Each artifact (page) is answered by one session, and one session can watch as many artifacts as it likes. Watch the artifacts you made or were asked about, by their comment id (`data-doc`), or a whole group of them:
 
 ```sh
-artifact-manager watch --group "<group>" --session <id>
+artifact-manager watch --doc <doc> [--doc <doc> ...] --session <id>
+artifact-manager watch --group "<group>" --session <id>     # every page of the group, including pages added later
 ```
+
+- Every page shows its group as a chip (click copies it), so the user may say "read the comments from group X": watch that group, or run it with `--once` for a one-off check.
+- Pages belong to a group (`data-group` on the page's `<body>`, or the template's name). `watch --list` shows each group, its pages with their ids, the unanswered comments, and which session watches each page.
+- A GitHub diff view's id is `github-diff--local@<view>` (no `@<view>` for the server's own checkout); the group of another repository's views is `GitHub diff · <slug>`.
 
 - `<id>` is a stable id for your session: use the same one every time you restart the watch.
 - It prints one line per event: `NEW COMMENT [...] id=... by ... on ...: text` or `NEW REPLY [...] comment=...`. Lines starting `UNHANDLED` were already waiting when the watch started, so nothing is lost between watches.
 - Run it in the background so it doesn't block you, in whatever way your agent streams a background process's output (in Claude Code, the Monitor tool). It never calls a model while idle.
 - If your agent can't stream background output, run it with `--once` whenever the user asks you to check: it prints what is waiting and exits.
-- Only one session answers a group. `GROUP HELD ... by session X` means another session has it: tell the user, and pass `--take-over` only if they want you to take it. `LOST ...` means another session took over: stop replying on that group.
+- `ARTIFACT HELD <doc> is watched by session X` means another session answers that artifact, and the watch did not start. Tell the user; leave those artifacts out, or pass `--take-over` only if they want you to take them.
+- `LOST <doc>` means another session took that artifact over: stop replying to its comments. `SKIPPED <doc>` means a page that joined your group is already watched by another session. `WATCHING also <doc>` means you now watch a new page of your group.
 - If a watch has been quiet for hours, say so and offer to stop rather than restarting it forever.
 
 ### Watch from an existing Codex conversation
@@ -36,7 +42,7 @@ artifact-manager watch --group "<group>" --session <id>
 When the user asks for comments to wake an idle Codex conversation, use its exact thread UUID:
 
 ```sh
-artifact-manager watch --group "<group>" --codex-thread "<thread-uuid>"
+artifact-manager watch --group "<group>" --codex-thread "<thread-uuid>"    # or --doc <doc> ...
 ```
 
 The ID is the UUID in the current conversation's `codex://threads/<thread-uuid>` link. Confirm the
@@ -96,7 +102,7 @@ artifact-manager comment items <doc>
 The **Add a file comment** button in a file header starts a discussion about the whole file.
 Its item key is `<path>:file`. Use the plus beside a line to comment on a specific location.
 
-The GitHub diff page (`/pages/github-diff/local.html`) shows local changes in the repository the server was started in, and the user comments on lines the way they do on a GitHub pull request. The menu button beside its heading lists what it can show: each worktree's uncommitted changes, and each branch compared with the base branch (`main` or `master`). Each of these views has its own comments. Their group is "GitHub diff", and their comments arrive as:
+The GitHub diff page (`/pages/github-diff/local.html`) shows local changes in the repository the server was started in, and the user comments on lines the way they do on a GitHub pull request. The menu button beside its heading lists what it can show: each worktree's uncommitted changes, and each branch compared with GitHub's main branch (`origin/main`, as of the last fetch; local `main` when there is no remote), so `main` itself shows the commits not pushed yet. Each of these views has its own comments. Their group is "GitHub diff", and their comments arrive as:
 
 ```text
 NEW COMMENT [github-diff--local] id=... by <user> on 'item <path>:R<n>': <text>
@@ -116,11 +122,13 @@ NEW COMMENT [github-diff--local@br.feature~retry] id=... by <user> on 'item <pat
 
 ## 6. Create a page
 
-Pages live in template folders under the workspace, `~/.artifact-manager/templates/` by default (`artifact-manager guide` prints the paths on this machine). To make a page:
+Every page belongs to the template it was made from, and is served at `http://127.0.0.1:8877/pages/<template>/<page>.html`. Pages you make live in the workspace, `~/.artifact-manager/templates/` by default (`artifact-manager guide` prints the paths on this machine), in a folder named after the template. To make a page:
 
-1. Pick a template and copy one of its pages from the bundled templates into a template folder of your own in the workspace, for example `~/.artifact-manager/templates/reviews/`.
-2. List the page in that folder's `template.json` (`{"name": "...", "version": 1, "pages": [{"id": "...", "title": "...", "file": "....html"}]}`), with the same `sidebar` and `comments` settings as the template you copied.
+1. Pick a template, for example `confluence-doc`, and copy one of its bundled pages into the workspace folder of the same name: `~/.artifact-manager/templates/confluence-doc/<page>.html`. Name the file after the artifact (`checkout-retries.html`), not after the template. Don't make a new template folder for a page.
+2. List the page in that folder's `template.json`, which holds only the pages you added: `{"pages": [{"id": "<page>", "title": "...", "file": "<page>.html"}]}`. Add to the list if the file exists; page ids must not repeat the template's own (`sample`, `self`, ...). The template's name and settings come from the bundled template.
 3. Set its group with `data-group` on `<body>`, and write the content. Pages are written as plain HTML; the app adds the page list and the comments panel.
 4. Give the user the link: `http://127.0.0.1:8877/pages/<template>/<page>.html`. Its comment id (`<doc>` above) is `<template>--<page>`.
+
+Make a new template folder (with `name`, `version`, and its own pages in `template.json`) only when the user asks for a new kind of page, not for a new artifact.
 
 The format of each template's content (sections, item lines, version panes) is described in a comment at the top of its page files.

@@ -27,11 +27,11 @@ The home page lists the templates; pick one to see its pages. The bundled sample
 - **artifact-template-1:** a general sectioned document (the original design doc template), with section navigation, version switcher, and reading progress.
 - **PR review:** one page per PR. On your own PR, each item is an Issue and a Fix; on someone else's, a review comment with an optional suggestion. Each item has Copy, Resolve, Ignore, and Comment.
 
-- **GitHub diff:** open [Local changes](http://127.0.0.1:8877/pages/github-diff/local.html) to review the checkout where you started the server, or specify `--repo PATH`. Its ☰ menu switches to another worktree's uncommitted changes or to a branch compared with `main`. This read-only view needs Git on PATH; no GitHub credentials or network access are needed.
+- **GitHub diff:** open [Local changes](http://127.0.0.1:8877/pages/github-diff/local.html) to review the checkout where you started the server, or specify `--repo PATH`. Its ☰ menu switches to another worktree's uncommitted changes or to a branch compared with `origin/main`, including your unpushed commits on `main`. This read-only view needs Git on PATH; no GitHub credentials or network access are needed.
 
 ![The GitHub diff template: a branch's changed files with a file tree, and a review thread on one line where a reviewer suggested a change and Claude replied that it applied it](docs/images/github-diff.png)
 
-*The GitHub diff template: review your agent's changes before you commit, the way you'd review a pull request. Comment on a line or a range of lines, or suggest the exact replacement; the agent reads the thread, edits the file, and replies. Use the ☰ menu to pick what to review: a worktree's uncommitted changes, or a whole branch compared with `main`.*
+*The GitHub diff template: review your agent's changes before you commit, the way you'd review a pull request. Comment on a line or a range of lines, or suggest the exact replacement; the agent reads the thread, edits the file, and replies. Use the ☰ menu to pick what to review: a worktree's uncommitted changes, or a whole branch compared with `origin/main`.*
 
 Document review pages have the comments panel on the right: select text and use the **Comment** button beside it, or, on a PR review, a card's **Comment** button. Templates without their own page sidebar get a button in the top-left corner that lists the template's pages. See [template authoring](docs/templates.md) to add your own.
 
@@ -65,7 +65,7 @@ artifact-manager comment addressed <comment-id>                 # also: resolve,
 
 How it runs differs by agent only in the background step. Claude Code streams the watcher with its Monitor tool and is woken for each new comment. An agent that can run a background process and read its output does the same. Otherwise it checks with `--once` when you ask it to. An idle watch never calls a model.
 
-Only one session answers a group of pages at a time, so two agents never reply to the same comment. Replies show under the agent's name: Claude, OpenAI, or Agent (set `ARTIFACT_MANAGER_AGENT` to choose). These commands use the same API and print the same lines as the original docs viewer's `watch_comments.py` and `comment.py`.
+Each page is answered by one session at a time, so two agents never reply to the same comment; one session can watch any number of pages (`--doc <id>` for each, or `--group` for all of a group), and a second session asking for a page that's taken gets an error. Replies show under the agent's name: Claude, OpenAI, or Agent (set `ARTIFACT_MANAGER_AGENT` to choose). These commands use the same API and print the same lines as the original docs viewer's `watch_comments.py` and `comment.py`.
 
 This repository's own [`AGENTS.md`](AGENTS.md) (and `CLAUDE.md`, which imports it) is for agents working on Artifact Manager itself.
 

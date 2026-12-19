@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import re
 import threading
 import time
+import urllib.parse
 
 
 # The original viewer names a page by its data-doc id; `docs` maps it to the store key, template/page.
@@ -119,10 +120,17 @@ def _comments(handler, method, root, query, comments, docs):
 
 
 class Leases:
-    """Which agent session answers each group's comments: group -> {"session", "renewed", "agent_author"}.
+    """Which agent session answers each artifact's comments: doc -> {"session", "renewed", "agent_author"}.
 
-    In memory only, one per server, as in the original server; watchers renew every few seconds and a
-    lease lapses after TTL seconds, so after a restart the next renewal claims it again.
+    One session per artifact, and a session may hold any number of them. A session asking for an
+    artifact another live session holds is refused (409) and gets none of what it asked for, unless it
+    takes them over; with "partial" (used when a watcher renews) it gets the free ones and is told
+    which are held. In memory only: watchers renew every few seconds and a lease lapses after TTL
+    seconds, so after a restart the next renewal claims it again.
+
+    The original API named a group instead of artifacts; that still works and means every page of the
+    group. GET also answers by group, for pages that ask by their data-group: the lease of the asking
+    page (from its Referer) or, otherwise, one session holding every page of the group.
     """
     TTL = 60
 
@@ -131,33 +139,74 @@ class Leases:
 
     def _live(self):
         cutoff = time.time() - self.TTL
-        for group in [g for g, lease in self._leases.items() if lease["renewed"] < cutoff]:
-            del self._leases[group]
-        return {g: {"session": l["session"], "age": int(time.time() - l["renewed"]), "agent_author": l["agent_author"]}
-                for g, l in self._leases.items()}
+        for doc in [d for d, lease in self._leases.items() if lease["renewed"] < cutoff]:
+            del self._leases[doc]
+        return {d: {"session": l["session"], "age": int(time.time() - l["renewed"]), "agent_author": l["agent_author"]}
+                for d, l in self._leases.items()}
 
-    def serve(self, handler, method, query):
+    @staticmethod
+    def _groups(listed):
+        groups = {}
+        for page in listed:
+            groups.setdefault(page["group"], []).append(page["doc"])
+        return groups
+
+    def _by_group(self, handler, live, listed):
+        result = {}
+        for group, docs in self._groups(listed).items():
+            sessions = {live[d]["session"] for d in docs if d in live}
+            if len(sessions) == 1 and all(d in live for d in docs):
+                result[group] = live[docs[0]]
+        referer = urllib.parse.urlsplit(handler.headers.get("Referer") or "")
+        target = urllib.parse.parse_qs(referer.query).get("target", [""])[0]
+        for page in listed:
+            file, _, page_query = page["file"].partition("?")
+            if "/" + file == referer.path and page_query == ("target=" + target if target else ""):
+                if page["doc"] in live:
+                    result[page["group"]] = live[page["doc"]]
+                else:
+                    result.pop(page["group"], None)
+        return result
+
+    def serve(self, handler, method, query, listed=()):
         from .server import text_field
 
         with self._lock:
+            live = self._live()
             if method == "GET":
-                return 200, self._live()
+                return 200, {**self._by_group(handler, live, listed), **live}
             if method == "DELETE":
-                group, session = query.get("group", [""])[0], query.get("session", [""])[0]
-                if self._leases.get(group, {}).get("session") == session:
-                    del self._leases[group]
+                session = query.get("session", [""])[0]
+                docs = query.get("doc", []) + [d for g in query.get("group", [])
+                                                for d in self._groups(listed).get(g, [])]
+                for doc in [d for d, l in self._leases.items()
+                            if l["session"] == session and (not docs or d in docs)]:
+                    del self._leases[doc]
                 return 200, {"ok": True}
             data = handler._payload()
-            group, session = text_field(data, "group", 200), text_field(data, "session", 100)
-            if not group or not session:
-                raise ValueError("group and session are required")
-            held = self._live().get(group)
-            if held and held["session"] != session and data.get("take_over") is not True:
-                return 409, {"group": group, "held_by": held["session"], "age": held["age"]}
-            self._leases[group] = {"session": session, "renewed": time.time(),
-                                   "agent_author": text_field(data, "agent_author", 80)}
-            return 200, {"group": group, "session": session,
-                         "previous": held["session"] if held and held["session"] != session else None}
+            session = text_field(data, "session", 100)
+            docs = data.get("docs")
+            if docs is None and isinstance(data.get("group"), str):
+                docs = self._groups(listed).get(data["group"], [])
+                if not docs:
+                    raise LookupError("no pages in group %r" % data["group"])
+            if (not session or not isinstance(docs, list) or not docs or len(docs) > 1000
+                    or not all(isinstance(d, str) and 0 < len(d) <= 200 for d in docs)):
+                raise ValueError("session and docs (1 to 1000 artifact ids) are required")
+            docs = list(dict.fromkeys(docs))
+            take_over, partial = data.get("take_over") is True, data.get("partial") is True
+            held = {d: live[d] for d in docs if d in live and live[d]["session"] != session}
+            if held and not take_over and not partial:
+                first = next(iter(held.values()))
+                return 409, {"held": held, "held_by": first["session"], "age": first["age"],
+                             "error": "%d artifact(s) are watched by another session" % len(held)}
+            granted = docs if take_over else [d for d in docs if d not in held]
+            author = text_field(data, "agent_author", 80)
+            for doc in granted:
+                self._leases[doc] = {"session": session, "renewed": time.time(), "agent_author": author}
+            previous = {d: l["session"] for d, l in held.items()} if take_over else {}
+            return 200, {"session": session, "granted": granted, "held": {} if take_over else held,
+                         "previous": previous, "group": data.get("group")}
 
 
 def _reactions(handler, method, query, comments, docs):
@@ -215,7 +264,7 @@ def handle(handler, method, path, query, comments, pages, leases):
     elif path == "/api/reactions" and method in ("GET", "POST"):
         serve = lambda: _reactions(handler, method, query, comments, pages.doc_keys(comments))
     elif path == "/api/leases" and method in ("GET", "POST", "DELETE"):
-        serve = lambda: leases.serve(handler, method, query)
+        serve = lambda: leases.serve(handler, method, query, pages.listed(comments))
     else:
         match = _ROUTE.fullmatch(path)
         if not match:

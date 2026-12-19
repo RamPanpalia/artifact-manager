@@ -15,7 +15,7 @@ ASSETS = ROOT / 'web' / 'original'
 WEB = ROOT / 'web'
 # The bundled samples keep the URLs and ids of the original viewer's own pages.
 SAMPLES = {
-    'confluence-doc/sample': ('/confluence-docs/sample.html', 'sample', 'doc'),
+    'confluence-doc/sample': ('/pages/confluence-doc/sample.html', 'sample', 'doc'),
 }
 STATIC = {'/confluence.css', '/comments-only.css', '/confluence.js', '/diff.js', '/sidebar.js', '/resize.js',
           '/history.html', '/openai-blossom-white.svg'}
@@ -101,6 +101,24 @@ class Pages:
                                'sidebar': template['sidebar'], 'comments': template['comments']})
         return result
 
+    def listed(self, comments=None):
+        """The pages for /api/pages and `watch`: catalog pages, then GitHub diff views that have comments.
+
+        Each diff view's group is the GitHub diff template's, followed by its repository's slug for a
+        repository other than the server's own, so each project's agent can watch its own diffs.
+        """
+        entries = self.entries()
+        listed = [{'file': e['url'][1:], 'title': e['title'], 'group': e['group'], 'doc': e['doc'],
+                   'kind': e['kind']} for e in entries]
+        diff = next((e for e in entries if e['key'] == DIFF_KEY), None)
+        if diff and comments is not None:
+            for key in comments.pages(DIFF_KEY + '@'):
+                target = key.split('@', 1)[1]
+                listed.append({'file': diff['url'][1:] + '?target=' + target, 'title': diff['title'] + ' · ' + target,
+                               'group': diff_group(diff['group'], target), 'doc': DIFF_DOC + '@' + target,
+                               'kind': diff['kind']})
+        return listed
+
     def doc_keys(self, comments=None):
         """data-doc id -> comment store key, including GitHub diff views (see DiffDocs)."""
         docs = DiffDocs({entry['doc']: entry['key'] for entry in self.entries()})
@@ -117,6 +135,12 @@ DIFF_DOC, DIFF_KEY = 'github-diff--local', 'github-diff/local'
 _DIFF_TARGET = re.compile(r'github-diff--local@([A-Za-z0-9][A-Za-z0-9._~-]{0,103})')
 
 
+def diff_group(group, target):
+    """The group of a GitHub diff view: another repository's views ("shop.br.x") get "<group> · shop"."""
+    first = target.split('.', 1)[0]
+    return group if first in ('local', 'wt', 'br') else f'{group} · {first}'
+
+
 class DiffDocs(dict):
     def __contains__(self, doc):
         return dict.__contains__(self, doc) or bool(isinstance(doc, str) and _DIFF_TARGET.fullmatch(doc))
@@ -128,6 +152,23 @@ class DiffDocs(dict):
         if match:
             return DIFF_KEY + '@' + match.group(1)
         raise KeyError(doc)
+
+
+# Every page shows its comment group as a chip that copies the name (and shows whether a session
+# answers the page's comments): the original viewer draws it in the page's #cf-meta header. A page
+# without one gets that header in its comments panel, beside the "Comments" title.
+_PANEL_TITLE = re.compile(r'(<div class="c-head">\s*<h5>Comments</h5>)')
+_GROUP_SLOT = ('<div class="cf-meta am-group-slot" id="cf-meta"></div>')
+_GROUP_STYLE = ('<style>.c-head>.am-group-slot{position:absolute;top:11px;right:16px;max-width:calc(100% - 130px);'
+                'margin:0;display:flex;justify-content:flex-end}.c-head>.am-group-slot .meta-chips{margin:0}</style>\n')
+
+
+def _group_chip(text):
+    if '/confluence.js' not in text or 'id="cf-meta"' in text:
+        return text
+    text, found = _PANEL_TITLE.subn(lambda m: m.group(1) + _GROUP_SLOT, text, count=1)
+    head = _CLOSE_HEAD.search(text) if found else None
+    return text[:head.start()] + _GROUP_STYLE + text[head.start():] if head else text
 
 
 def decorate(page, entry):
@@ -175,6 +216,7 @@ def decorate(page, entry):
             head = _CLOSE_HEAD.search(text)
             if head:
                 text = text[:head.start()] + _PANEL_HEAD + text[head.start():]
+    text = _group_chip(text)
     if entry['template'] == 'confluence-doc':
         text = text.replace('<script src="/confluence.js">', '<script src="/confluence-panel.js"></script>\n<script src="/confluence.js">', 1)
     if entry['sidebar'] == 'overlay':
@@ -214,6 +256,8 @@ def serve(handler, path, query, pages, comments=None):
     requested = path[len('/content/'):] if path.startswith('/content/') else query.get('page', [''])[0] if path == '/' else ''
     by_key = {entry['key']: entry for entry in entries}
     by_url = {entry['url']: entry for entry in entries}
+    if path == '/confluence-docs/sample.html':  # the sample's earlier address
+        requested = 'confluence-doc/sample'
     if requested in by_key:
         handler.send_response(302)
         handler.send_header('Location', by_key[requested]['url'] + ('?changes' if 'changes' in query else ''))
@@ -229,19 +273,10 @@ def serve(handler, path, query, pages, comments=None):
             page = page.replace(b'formatting and review controls', b'formatting')
         handler._send(200, decorate(page, entry), 'text/html; charset=utf-8', POLICY)
     elif path == '/api/pages':
-        listed = [{'file': e['url'][1:], 'title': e['title'], 'group': e['group'], 'doc': e['doc'],
-                   'kind': e['kind']} for e in entries]
-        # GitHub diff views that have comments, so `artifact-manager watch` reports them under the same group.
-        diff = by_key.get(DIFF_KEY)
-        if diff and comments is not None:
-            for key in comments.pages(DIFF_KEY + '@'):
-                target = key.split('@', 1)[1]
-                listed.append({'file': diff['url'][1:] + '?target=' + target, 'title': diff['title'] + ' · ' + target,
-                               'group': diff['group'], 'doc': DIFF_DOC + '@' + target, 'kind': diff['kind']})
-        handler._json(200, listed)
+        handler._json(200, pages.listed(comments))
     elif path == '/api/versions' and query.get('doc') == ['sample']:
         handler._json(200, {'doc': 'sample', 'group': 'Samples', 'title': 'Sample page', 'kind': 'doc',
-                            'file': 'confluence-docs/sample.html', 'versions': [
+                            'file': 'pages/confluence-doc/sample.html', 'versions': [
             {'v': 1, 'date': '2026-01-01T12:00:00Z', 'note': 'Initial sample'},
             {'v': 2, 'date': '2026-01-02T12:00:00Z', 'note': 'Update the introduction'}]})
     elif path == '/api/versions' and query.get('doc', [''])[0] in {entry['doc'] for entry in entries}:
