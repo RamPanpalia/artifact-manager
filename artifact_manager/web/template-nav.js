@@ -174,7 +174,13 @@
         worktrees.appendChild(head); worktrees.appendChild(w); worktrees.appendChild(b);
         sections[r.slug] = { worktrees: w, branches: b };
       });
-      data.targets.forEach(function (t) {
+      // Only views with something to review: a worktree with uncommitted changes, a branch with commits
+      // since the base (with none, its diff is empty or the same as its worktree's, listed already).
+      // The open view stays, so the list still shows where you are.
+      var shown = data.targets.filter(function (t) {
+        return t.id === current || (t.kind === "uncommitted" ? t.changes !== 0 : t.commits !== 0);
+      });
+      shown.forEach(function (t) {
         var base = baseOf[t.repo || ""] || data.base, section = sections[t.repo || ""] || sections[""];
         var meta = t.kind === "uncommitted"
           ? [t.branch || "detached HEAD", t.changes == null ? "" : t.changes ? plural(t.changes, "changed file", "changed files") : "no changes"]
@@ -188,6 +194,12 @@
         if (t.id === current) { a.classList.add("on"); a.setAttribute("aria-current", "page"); }
         (t.kind === "uncommitted" ? section.worktrees : section.branches).appendChild(a);
       });
+      // A repository with nothing to review leaves the list entirely.
+      worktrees.querySelectorAll(".repo-name").forEach(function (head) {
+        var w = head.nextElementSibling, b = w && w.nextElementSibling;
+        if (w && b && !w.children.length && !b.children.length) { head.remove(); w.remove(); b.remove(); }
+      });
+      if (!shown.length) worktrees.appendChild(el("div", { class: "empty", text: "No changes in any worktree or branch." }));
     }).catch(function () {
       worktrees.textContent = "";
       worktrees.appendChild(el("div", { class: "empty", text: "Couldn't load worktrees and branches." }));
