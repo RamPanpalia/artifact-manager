@@ -2,11 +2,13 @@
 import json
 import os
 import socket
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import sqlite3
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from . import original_comments, viewer
+from .repos import Repos
 
 
 def text_field(data, key, size):
@@ -34,8 +36,14 @@ class _Server(ThreadingHTTPServer):
         super().server_bind()
 
 
-def make_server(port, catalog, comments, repo=None):
-    repo = Path(repo or Path.cwd()).resolve()
+# Requests that change the server itself (register a repository, shut down) come from the CLI, which sends
+# this header; a web page can't send it to another origin without a CORS preflight, which is never allowed.
+CLI_HEADER = "X-Artifact-Manager"
+
+
+def make_server(port, catalog, comments, repo=None, repos=None):
+    repos = repos or Repos(Path(repo or Path.cwd()))
+    repo = repos.primary
     pages = viewer.Pages(catalog)
     leases = original_comments.Leases()
 
@@ -80,7 +88,10 @@ def make_server(port, catalog, comments, repo=None):
                 if method == "GET":
                     if path == "/api/health":
                         # Lets `artifact-manager` find a server that is already running and reuse it.
-                        return self._json(200, {"app": APP_ID, "pid": os.getpid(), "repo": str(repo)})
+                        return self._json(200, {"app": APP_ID, "pid": os.getpid(), "repo": str(repo),
+                                                "repos": len(repos.listing())})
+                    if path == "/api/repos":
+                        return self._json(200, [{"slug": r["slug"], "path": str(r["path"])} for r in repos.listing()])
                     if path in ('/api/local-diff', '/api/local-diff/targets'):
                         # Only targets the server lists itself (worktrees and branches of the configured
                         # repository); the page never passes a path.
@@ -91,10 +102,10 @@ def make_server(port, catalog, comments, repo=None):
                             return self._json(403, {'error': 'Use the configured local repository'})
                         from . import local_diff
                         if path.endswith('/targets'):
-                            return self._json(200, local_diff.targets(repo))
+                            return self._json(200, repos.targets())
                         try:
-                            return self._json(200, local_diff.snapshot_target(
-                                repo, query.get('target', ['local'])[0], full_context='context' in query,
+                            return self._json(200, repos.snapshot(
+                                query.get('target', ['local'])[0], full_context='context' in query,
                                 only=query.get('file', [None])[0]))
                         except LookupError as error:
                             return self._json(404, {'error': str(error)})
@@ -104,6 +115,21 @@ def make_server(port, catalog, comments, repo=None):
                         return
                     if path == "/api/catalog":
                         return self._json(200, catalog.listing())
+                elif path in ("/api/repos", "/api/shutdown") and self.headers.get(CLI_HEADER) == "cli":
+                    if path == "/api/shutdown" and method == "POST":
+                        # `artifact-manager restart`: answer, then stop serving so the new server can bind.
+                        self._json(200, {"stopping": os.getpid()})
+                        threading.Thread(target=self.server.shutdown, daemon=True).start()
+                        return
+                    if path == "/api/repos" and method == "POST":
+                        data = self._payload()
+                        if not isinstance(data.get("path"), str) or not Path(data["path"]).is_absolute():
+                            raise ValueError("an absolute path is required")
+                        status, slug, owner = repos.add(Path(data["path"]))
+                        return self._json(200, {"status": status, "slug": slug, "path": str(owner)})
+                    if path == "/api/repos" and method == "DELETE":
+                        repos.remove(query.get("slug", [""])[0])
+                        return self._json(200, {"removed": query.get("slug", [""])[0]})
                 return self._json(404, {"error": "not found"})
             except LookupError as error:
                 return self._json(404, {"error": str(error)})

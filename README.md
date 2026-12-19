@@ -19,7 +19,7 @@ artifact-manager --port 8877
 
 To run it without installing, use `python -m artifact_manager --port 8877` from this directory.
 
-Open <http://127.0.0.1:8877/>. There are no third-party runtime dependencies, and the app listens on loopback only. Use `--workspace PATH` to choose a data directory; the default is `~/.artifact-manager`.
+Open <http://127.0.0.1:8877/>. One server serves every project and every agent session: running `artifact-manager` in another project while it is up adds that project to it (its diffs appear in the GitHub diff page's menu) instead of starting a second server. `artifact-manager restart` restarts it with the code of the current checkout, and `artifact-manager repos` lists the projects it reviews. There are no third-party runtime dependencies, and the app listens on loopback only. Use `--workspace PATH` to choose a data directory; the default is `~/.artifact-manager`.
 
 The home page lists the templates; pick one to see its pages. The bundled samples:
 

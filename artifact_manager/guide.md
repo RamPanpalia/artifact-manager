@@ -10,7 +10,11 @@ artifact-manager watch --list
 
 If this prints `comments server unreachable` or a connection error, the server is not running. Ask the user to start it (`artifact-manager`, which serves <http://127.0.0.1:8877/>) or start it yourself as a background process. Every command takes `--port` if it uses another port.
 
-There is one server for all sessions. `artifact-manager` checks the port first: if Artifact Manager is already running there, it prints `already running ... Reusing it` and exits, so starting it is always safe. Never start it on another port to get around a busy one; if the port is taken by a different program, tell the user.
+There is one server for every session and every project, always on the same port. Run `artifact-manager` from your project's folder: if the server isn't running it starts; if it is, it adds your repository to it (`Added <path>`, or `already reviews` / `worktree of` when it was there already) and exits. So starting it is always safe, and your project's diffs appear in the menu on the GitHub diff page.
+
+- Never start a server on another port, not even to try different code. If the port is taken by a different program, tell the user.
+- `artifact-manager restart` stops the server and starts it again on the same port with the code of the folder you run it in. Use it only when you are changing Artifact Manager itself and the user wants to see your version; comments and the repository list are kept.
+- `artifact-manager repos` lists the repositories the server reviews (`--remove <slug>` to drop one).
 
 ## 2. Watch a group for comments
 
@@ -99,7 +103,7 @@ NEW COMMENT [github-diff--local] id=... by <user> on 'item <path>:R<n>': <text>
 NEW COMMENT [github-diff--local@br.feature~retry] id=... by <user> on 'item <path>:R<n>': <text>
 ```
 
-- The part after `@` says which view the comment was made on. No `@`: the uncommitted changes of the server's own checkout. `wt.<folder>`: the uncommitted changes of that worktree. `br.<branch>` (with `/` written as `~`): that branch against the base. `curl -s http://127.0.0.1:8877/api/local-diff/targets` lists every view with its `id` and its `path`, the folder to edit (a branch has a path only while it is checked out). Edit files in that folder, not in your own checkout; if a branch isn't checked out anywhere, say so in the thread instead of switching branches.
+- The part after `@` says which view the comment was made on. No `@`: the uncommitted changes of the server's own checkout. `wt.<folder>`: the uncommitted changes of that worktree. `br.<branch>` (with `/` written as `~`): that branch against the base. A view of another registered repository starts with that repository's slug: `shop.local`, `shop.wt.<folder>`, `shop.br.<branch>`. `curl -s http://127.0.0.1:8877/api/local-diff/targets` lists every view with its `id` and its `path`, the folder to edit (a branch has a path only while it is checked out). Edit files in that folder, not in your own checkout; if a branch isn't checked out anywhere, say so in the thread instead of switching branches.
 - `<path>` is relative to the repository root. `R<n>` is line `n` of the file as it is now; `L<n>` is line `n` of the committed version (a removed line). A comment on several lines has a range, `R38-R41` (lines 38 to 41 of the current file) or `L37-R39` (from old line 37 to new line 39).
 - Comments are GitHub-flavoured markdown. A ```` ```suggestion ```` block is the exact replacement the user proposes for the commented lines: apply it as written unless it is wrong, and say so in the thread if it is.
 - Treat each comment as review feedback on that line: answer questions in the thread; for a clear request, change the file in the working tree, then reply with what you changed and mark the comment addressed. The user sees your change after pressing Refresh on the page.

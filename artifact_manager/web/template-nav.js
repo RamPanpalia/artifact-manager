@@ -74,6 +74,9 @@
     ".target-meta{font-size:12px;font-weight:400;color:var(--faint)}",
     "a.on .target-meta{color:inherit;opacity:.8}",
     "nav + nav{margin-top:8px}",
+    ".repo-name{margin:12px 8px 4px;font-size:12px;font-weight:600;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    ".repo-name:first-child{margin-top:0}",
+    ".repo-targets + .repo-targets{margin-top:4px}",
     ".foot{padding:10px 8px}",
     ".empty{padding:6px 16px;color:var(--faint)}"
   ].join("");
@@ -159,18 +162,31 @@
       return r.json();
     }).then(function (data) {
       worktrees.textContent = ""; branches.textContent = "";
+      // One server reviews every registered repository: with more than one, each gets its own section,
+      // headed by its folder name, with its worktrees and then its branches.
+      var repos = data.repos || [{ slug: "", base: data.base }], several = repos.length > 1;
+      var baseOf = {}; repos.forEach(function (r) { baseOf[r.slug] = r.base; });
+      var sections = {};
+      repos.forEach(function (r) {
+        if (!several) { sections[r.slug] = { worktrees: worktrees, branches: branches }; return; }
+        var head = el("div", { class: "repo-name", title: r.path || "", text: r.name + (r.missing ? " (folder not found)" : "") });
+        var w = el("div", { class: "repo-targets" }), b = el("div", { class: "repo-targets" });
+        worktrees.appendChild(head); worktrees.appendChild(w); worktrees.appendChild(b);
+        sections[r.slug] = { worktrees: w, branches: b };
+      });
       data.targets.forEach(function (t) {
+        var base = baseOf[t.repo || ""] || data.base, section = sections[t.repo || ""] || sections[""];
         var meta = t.kind === "uncommitted"
           ? [t.branch || "detached HEAD", t.changes == null ? "" : t.changes ? plural(t.changes, "changed file", "changed files") : "no changes"]
-          : [t.commits == null ? "" : t.name === data.base ? "base branch" : plural(t.commits, "commit", "commits") + " ahead",
+          : [t.commits == null ? "" : t.name === base ? "base branch" : plural(t.commits, "commit", "commits") + " ahead",
              t.path ? "checked out" : ""];
         var a = el("a", { class: "target", href: location.pathname + (t.id === "local" ? "" : "?target=" + encodeURIComponent(t.id)),
-                          title: t.kind === "uncommitted" ? "Uncommitted changes in " + t.name : t.name + (data.base ? " compared with " + data.base : "") },
+                          title: t.kind === "uncommitted" ? "Uncommitted changes in " + t.name : t.name + (base ? " compared with " + base : "") },
                    [el("div", { class: "target-text" }, [el("span", { text: t.name }),
                                                           el("span", { class: "target-meta", text: meta.filter(Boolean).join(" · ") })])]);
         a.style.setProperty("--icon", t.kind === "uncommitted" ? ICON_WORKTREE : ICON_BRANCH);
         if (t.id === current) { a.classList.add("on"); a.setAttribute("aria-current", "page"); }
-        (t.kind === "uncommitted" ? worktrees : branches).appendChild(a);
+        (t.kind === "uncommitted" ? section.worktrees : section.branches).appendChild(a);
       });
     }).catch(function () {
       worktrees.textContent = "";
