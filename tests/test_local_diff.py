@@ -195,6 +195,8 @@ class LocalDiffTests(unittest.TestCase):
         branch = local_diff.snapshot_target(self.root, 'br.feature~retry')
         self.assertEqual(branch['branch'], 'feature/retry')
         self.assertEqual(sorted(f['path'] for f in branch['files']), ['app.py', 'retry.py'])
+        self.assertEqual([c['subject'] for c in branch['commits']], ['retry'])
+        self.assertEqual(len(branch['commits'][0]['sha']), 40)
         self.assertIn('+TWO', next(f for f in branch['files'] if f['path'] == 'app.py')['patch'])
         # Not checked out anywhere: commits only, and the main checkout's edits stay out of it.
         self.assertEqual(paths('br.parked-work'), ['parked.txt'])

@@ -32,6 +32,11 @@ class Comments:
                 emoji TEXT NOT NULL, author TEXT NOT NULL,
                 PRIMARY KEY (comment_id, emoji, author)
             )""")
+            # A GitHub diff view's pull request description (its Conversation tab), one per page.
+            db.execute("""CREATE TABLE IF NOT EXISTS descriptions (
+                page TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, author TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )""")
             db.execute("""CREATE TABLE IF NOT EXISTS review_items (
                 page TEXT NOT NULL, id TEXT NOT NULL, status TEXT NOT NULL, updated_at TEXT NOT NULL,
                 PRIMARY KEY (page, id)
@@ -126,6 +131,19 @@ class Comments:
         with closing(self._connect()) as db:
             return {row["id"]: {"status": row["status"], "updated_at": row["updated_at"]}
                     for row in db.execute("SELECT * FROM review_items WHERE page=? ORDER BY id", (page,))}
+
+    def description(self, page):
+        with closing(self._connect()) as db:
+            row = db.execute("SELECT title, body, author, updated_at FROM descriptions WHERE page=?", (page,)).fetchone()
+        return dict(row) if row else None
+
+    def set_description(self, page, title, body, author):
+        now = datetime.now(timezone.utc).isoformat()
+        with closing(self._connect()) as db, db:
+            db.execute("""INSERT INTO descriptions(page, title, body, author, updated_at) VALUES(?,?,?,?,?)
+                ON CONFLICT(page) DO UPDATE SET title=excluded.title, body=excluded.body,
+                author=excluded.author, updated_at=excluded.updated_at""", (page, title, body, author, now))
+        return self.description(page)
 
     def set_item_states(self, page, ids, status):
         now = datetime.now(timezone.utc).isoformat()

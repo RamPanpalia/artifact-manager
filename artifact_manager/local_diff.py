@@ -83,6 +83,22 @@ def targets(repo):
     return result
 
 
+_FIELD, _RECORD = '\x01', '\x02'  # not whitespace, so _run's strip() keeps empty fields
+
+
+def _commits(root, base, tip, limit=250):
+    """The branch's commits since `base`, oldest first, for the Commits tab and a default description."""
+    out = _run(root, 'log', '--reverse', f'--max-count={limit}', '--no-color',
+               '--format=%H%x01%an%x01%aI%x01%s%x01%b%x02', f'{base}..{tip}')
+    commits = []
+    for record in (out or '').split(_RECORD):
+        fields = record.strip('\n').split(_FIELD)
+        if len(fields) == 5:
+            sha, author, date, subject, body = fields
+            commits.append({'sha': sha, 'author': author, 'date': date, 'subject': subject, 'body': body.strip()})
+    return commits
+
+
 def snapshot_target(repo, target_id, full_context=False, only=None):
     """Snapshot one target from targets(); unknown ids are refused."""
     listed = targets(repo)
@@ -105,6 +121,7 @@ def snapshot_target(repo, target_id, full_context=False, only=None):
         else:
             result = snapshot(repo, full_context, base=merge_base, tip=target['name'], only=only)
         result['branch'] = target['name']
+        result['commits'] = _commits(root, merge_base, target['name'])
     result['target'] = {k: v for k, v in target.items() if k != 'path'}
     result['base'] = listed['base']
     return result

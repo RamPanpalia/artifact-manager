@@ -192,8 +192,25 @@ def _items(handler, method, query, comments, docs):
     return 200, comments.set_item_states(docs[_doc(docs, data.get("doc"))], ids, status)
 
 
+def _description(handler, method, query, comments, docs):
+    """A GitHub diff view's pull request description: GET ?doc=..., or POST {doc, title, body, author}."""
+    if method == "GET":
+        if "doc" not in query:
+            raise ValueError("doc is required")
+        return 200, comments.description(docs[_doc(docs, query["doc"][0])]) or {}
+    data = handler._payload()
+    title, body, author = data.get("title"), data.get("body"), data.get("author")
+    if (not isinstance(title, str) or not title.strip() or len(title) > 256 or not isinstance(body, str)
+            or len(body) > 65536 or not isinstance(author, str) or not author.strip() or len(author) > 80):
+        raise ValueError("doc, title (1-256), body (up to 65536) and author are required")
+    return 200, comments.set_description(docs[_doc(docs, data.get("doc"))], title.strip(), body.strip(),
+                                         author.strip())
+
+
 def handle(handler, method, path, query, comments, pages, leases):
-    if path == "/api/items" and method in ("GET", "PATCH"):
+    if path == "/api/description" and method in ("GET", "POST"):
+        serve = lambda: _description(handler, method, query, comments, pages.doc_keys(comments))
+    elif path == "/api/items" and method in ("GET", "PATCH"):
         serve = lambda: _items(handler, method, query, comments, pages.doc_keys(comments))
     elif path == "/api/reactions" and method in ("GET", "POST"):
         serve = lambda: _reactions(handler, method, query, comments, pages.doc_keys(comments))

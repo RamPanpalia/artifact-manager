@@ -108,6 +108,11 @@ NEW COMMENT [github-diff--local@br.feature~retry] id=... by <user> on 'item <pat
 - Comments are GitHub-flavoured markdown. A ```` ```suggestion ```` block is the exact replacement the user proposes for the commented lines: apply it as written unless it is wrong, and say so in the thread if it is.
 - Treat each comment as review feedback on that line: answer questions in the thread; for a clear request, change the file in the working tree, then reply with what you changed and mark the comment addressed. The user sees your change after pressing Refresh on the page.
 - Don't stage, commit, or push unless the user asks; the page only shows the working tree.
+- Each view also has a pull request description (its Conversation tab: a title and a markdown body), which the user can edit on the page. When the user asks you to describe your changes, write it for the view they are reviewing; the body is read from standard input when `--body` is left out:
+
+  ```sh
+  artifact-manager comment describe "github-diff--local@br.feature~retry" --title "Retry charges on gateway timeouts" --body "## Summary ..."
+  ```
 
 ## 6. Create a page
 

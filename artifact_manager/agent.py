@@ -196,6 +196,11 @@ def comment(client, command, args):
             flag = "done" if c.get("resolved") else ("addressed" if c.get("addressed") else "open")
             on = " on %s" % c["item"] if c.get("item") else ""
             print("%s [%s]%s %s: %s (%d replies)" % (c["id"], flag, on, c["author"], c["body"][:70], len(c["replies"])))
+    elif command == "describe":
+        body = args.body if args.body is not None else sys.stdin.read()
+        saved = client.ok("POST", "/api/description", {"doc": args.doc, "title": args.title, "body": body,
+                                                       "author": agent_author()})
+        print("description %s: %s" % (args.doc, saved["title"]))
     elif command == "status":
         page = client.ok("PATCH", "/api/items", {"doc": args.doc, "status": args.status, "ids": args.ids})
         print(", ".join("%s=%s" % (i, page[i]["status"]) for i in args.ids))
@@ -238,6 +243,10 @@ def add_parsers(subparsers):
     for name, text in (("addressed", "mark a comment addressed"), ("resolve", "resolve a comment"),
                        ("working", "show the agent as working on a comment")):
         commands.add_parser(name, help=text).add_argument("id")
+    describe = commands.add_parser("describe", help="set a GitHub diff view's pull request description")
+    describe.add_argument("doc", help="the view's doc id, e.g. github-diff--local@br.feature~retry")
+    describe.add_argument("--title", required=True)
+    describe.add_argument("--body", default=None, help="markdown; omit to read it from standard input")
     listing = commands.add_parser("list", help="list comments, optionally for one page")
     listing.add_argument("doc", nargs="?")
     status = commands.add_parser("status", help="set the status of review items")

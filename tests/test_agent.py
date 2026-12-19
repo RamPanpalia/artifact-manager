@@ -51,6 +51,21 @@ class AgentCommandTests(unittest.TestCase):
         self.addCleanup(lambda: (process.kill(), process.wait(), process.stdout.close()))
         return process, lines
 
+    def test_describe_a_diff_view(self):
+        doc = 'github-diff--local@br.feature~retry'
+        self.assertEqual(self.api('/api/description?doc=' + doc), {})
+        out = self.cli('comment', '--port', self.port, 'describe', doc, '--title', 'Retry charges', '--body', 'Adds **retries**.')
+        self.assertIn('Retry charges', out)
+        saved = self.api('/api/description?doc=' + doc)
+        self.assertEqual((saved['title'], saved['body'], saved['author']), ('Retry charges', 'Adds **retries**.', 'Claude'))
+        # The page edits it the same way; each view has its own.
+        self.api('/api/description', 'POST', {'doc': doc, 'title': 'Retry payment charges', 'body': '', 'author': 'Alex'})
+        self.assertEqual(self.api('/api/description?doc=' + doc)['title'], 'Retry payment charges')
+        self.assertEqual(self.api('/api/description?doc=github-diff--local'), {})
+        for bad in ({'doc': doc, 'title': ' ', 'body': '', 'author': 'A'}, {'doc': 'no-such-page', 'title': 'T', 'body': '', 'author': 'A'}):
+            with self.assertRaises(Exception):
+                self.api('/api/description', 'POST', bad)
+
     def test_watch_and_answer(self):
         old = self.api('/api/comments', 'POST', {'doc': 'sample', 'body': 'Waiting from before', 'quote': 'Heading'})
         self.assertIn('Samples — 4 page(s), 1 unanswered, not watched', self.cli('watch', '--list', '--port', self.port))
