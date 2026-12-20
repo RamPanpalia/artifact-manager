@@ -8,7 +8,8 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from artifact_manager import local_diff, server
+from artifact_manager import server
+from artifact_manager.diff import local_diff
 
 
 class LocalDiffTests(unittest.TestCase):

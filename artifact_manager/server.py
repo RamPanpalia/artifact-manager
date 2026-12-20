@@ -8,9 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import original_comments, viewer
-from .original_comments import text_field  # noqa: F401  (still importable from here)
-from .repos import Repos
+from . import viewer
+from .comments import original_comments
+from .diff.repos import Repos
 
 APP_ID = "artifact-manager"
 # Requests that change the server itself (register a repository, shut down) come from the CLI, which sends

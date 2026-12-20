@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from artifact_manager.catalog import Catalog
 from artifact_manager.server import make_server
-from artifact_manager.storage import Comments
+from artifact_manager.comments.storage import Comments
 
 # The originals are private (research/ is not published); without them this test is skipped.
 ORIGINAL_FILE = ROOT / 'research/design-doc-template.html'

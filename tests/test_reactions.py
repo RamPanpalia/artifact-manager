@@ -5,8 +5,8 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import Mock
 
-from artifact_manager.original_comments import handle
-from artifact_manager.storage import Comments
+from artifact_manager.comments.original_comments import handle
+from artifact_manager.comments.storage import Comments
 
 
 class ReactionTests(unittest.TestCase):

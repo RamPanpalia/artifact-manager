@@ -19,9 +19,16 @@ SAMPLES = {
 }
 STATIC = {'/confluence.css', '/comments-only.css', '/confluence.js', '/diff.js', '/sidebar.js', '/resize.js',
           '/history.html', '/openai-blossom-white.svg'}
-# The app's own files: the page list, Confluence panel additions, and the GitHub diff template's scripts.
-APP_FILES = {'/template-nav.js', '/confluence-panel.js', '/diff-sidebar.js', '/diff-syntax.js',
-             '/diff-syntax.css', '/codex.svg'}
+TEMPLATES = ROOT / 'templates'
+# The app's own files, by URL: shared ones in web/, and those of one template in its folder.
+APP_FILES = {
+    '/template-nav.js': WEB / 'template-nav.js',
+    '/codex.svg': WEB / 'codex.svg',
+    '/confluence-panel.js': TEMPLATES / 'confluence-doc' / 'confluence-panel.js',
+    '/diff-sidebar.js': TEMPLATES / 'github-diff' / 'diff-sidebar.js',
+    '/diff-syntax.js': TEMPLATES / 'github-diff' / 'diff-syntax.js',
+    '/diff-syntax.css': TEMPLATES / 'github-diff' / 'diff-syntax.css',
+}
 MEDIA = {'css': 'text/css; charset=utf-8', 'html': 'text/html; charset=utf-8', 'js': 'text/javascript; charset=utf-8',
          'svg': 'image/svg+xml'}
 # The original viewer sends no CSP; this allows what its pages use (inline code, Google Fonts, data: icons).
@@ -337,7 +344,7 @@ def serve(handler, path, query, pages, comments=None):
         handler._send(200, asset, _media(path), POLICY if path.endswith('.html') else None)
         return True
     if path in APP_FILES:
-        handler._send(200, (WEB / path[1:]).read_bytes(), _media(path))
+        handler._send(200, APP_FILES[path].read_bytes(), _media(path))
         return True
     if path == '/' and 'page' not in query:
         # Template picker; uses the original viewer's inline styles and script.

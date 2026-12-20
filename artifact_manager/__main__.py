@@ -19,7 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import agent
+from .agent import commands as agent_commands
 
 COMMANDS = ("serve", "restart", "repos", "watch", "comment", "guide")
 
@@ -69,9 +69,9 @@ def register(port, repo):
 
 def serve(args, parser):
     from .catalog import Catalog
-    from .repos import Repos
+    from .diff.repos import Repos
     from .server import make_server
-    from .storage import Comments
+    from .comments.storage import Comments
 
     args.repo = args.repo or Path.cwd()
     if args.port and running(args.port):
@@ -161,7 +161,7 @@ def build_parser():
     repos_parser.add_argument("--remove", metavar="SLUG", help="stop reviewing this repository")
     repos_parser.set_defaults(run=repos_command)
 
-    agent.add_parsers(subparsers)
+    agent_commands.add_parsers(subparsers)
     return parser
 
 

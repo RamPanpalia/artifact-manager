@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from artifact_manager.catalog import Catalog
 from artifact_manager.server import make_server
-from artifact_manager.storage import Comments
+from artifact_manager.comments.storage import Comments
 
 
 def open_page(context, base, page_id, errors):

@@ -9,7 +9,7 @@ from urllib.request import Request, urlopen
 
 from artifact_manager.catalog import Catalog
 from artifact_manager.server import make_server
-from artifact_manager.storage import Comments
+from artifact_manager.comments.storage import Comments
 
 
 class PreviewTests(unittest.TestCase):

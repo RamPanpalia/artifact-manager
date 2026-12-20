@@ -8,7 +8,7 @@ import unittest
 from artifact_manager import __main__ as cli
 from artifact_manager.catalog import Catalog
 from artifact_manager.server import make_server
-from artifact_manager.storage import Comments
+from artifact_manager.comments.storage import Comments
 
 
 class SingleServerTests(unittest.TestCase):

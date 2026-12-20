@@ -388,8 +388,8 @@ def run_comment(args, parser):
 
 
 def run_guide(args, parser):
-    package = Path(__file__).parent
-    text = (package / "guide.md").read_text(encoding="utf-8").rstrip()
+    package = Path(__file__).parent.parent
+    text = Path(__file__).with_name("guide.md").read_text(encoding="utf-8").rstrip()
     # A console that can't show a character (e.g. cp1252 on Windows) gets a "?" rather than a crash.
     encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
     print(text.encode(encoding, "replace").decode(encoding))

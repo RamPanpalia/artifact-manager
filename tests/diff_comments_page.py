@@ -19,7 +19,7 @@ from playwright.sync_api import expect, sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from artifact_manager.catalog import Catalog
 from artifact_manager.server import make_server
-from artifact_manager.storage import Comments
+from artifact_manager.comments.storage import Comments
 
 DOC = 'github-diff--local'
 

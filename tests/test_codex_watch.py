@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock
 
-from artifact_manager.codex_watch import CodexWatch
+from artifact_manager.agent.codex_watch import CodexWatch
 
 
 class CodexWatchTests(unittest.TestCase):

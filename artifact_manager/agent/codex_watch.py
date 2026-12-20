@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from .agent import is_agent
+from .commands import is_agent
 
 _STATUSES = {"ready", "busy", "delivered"}
 
