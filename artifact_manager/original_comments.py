@@ -3,13 +3,24 @@ from datetime import datetime, timezone
 import re
 import threading
 import time
-import urllib.parse
+from urllib.parse import parse_qs, urlsplit
 
 
 # The original viewer names a page by its data-doc id; `docs` maps it to the store key, template/page.
 _ROUTE = re.compile(r"/api/comments(?:/([0-9a-f]{32})(/replies)?)?")
+_COMMENT_ID = re.compile(r"[0-9a-f]{32}")
 _ITEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,39}")
 _ITEM_STATES = ("open", "requested", "changed", "resolved", "ignored")
+
+
+def text_field(data, key, size):
+    """An optional text field of a request: stripped, or None when missing or blank."""
+    value = data.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, str) or len(value) > size:
+        raise ValueError("invalid " + key)
+    return value.strip() or None
 
 
 def _now():
@@ -31,6 +42,7 @@ def _thread(doc, row):
 
 
 def _threads(comments, docs, doc):
+    """A page's threads by root id, and the root id of every message."""
     roots, owners = {}, {}
     # The store lists in insertion order: a parent always precedes its replies.
     for row in comments.list(docs[doc]):
@@ -44,10 +56,22 @@ def _threads(comments, docs, doc):
     return roots, owners
 
 
+def _roots(comments, docs, doc):
+    roots, _ = _threads(comments, docs, doc)
+    return roots
+
+
 def _doc(docs, value):
     if value not in docs:
         raise LookupError("page not found")
     return value
+
+
+def _query_page(docs, query):
+    """The store key of the page named by ?doc=."""
+    if "doc" not in query:
+        raise ValueError("doc is required")
+    return docs[_doc(docs, query["doc"][0])]
 
 
 def _find(comments, docs, root):
@@ -58,41 +82,29 @@ def _find(comments, docs, root):
     raise LookupError("root comment not found")
 
 
-def _comments(handler, method, root, query, comments, docs):
-    from .server import text_field
+def _update_thread(comments, docs, doc, root, data):
+    """PATCH a thread with the original server's fields; agents use addressed, working and item."""
+    if type(data.get("resolved")) is bool:
+        comments.resolve(docs[doc], root, data["resolved"])
+    fields = {}
+    if type(data.get("addressed")) is bool:
+        fields["addressed"] = data["addressed"]
+    if "item" in data:
+        fields["item"] = text_field(data, "item", 600)
+    if type(data.get("working")) is bool:
+        if data["working"]:
+            fields["working_at"] = _now()
+            fields["working_author"] = text_field(data, "working_author", 80)
+        else:
+            fields["working_at"] = None
+            fields["working_author"] = None
+    if fields:
+        comments.update_thread(docs[doc], root, **fields)
+    return _roots(comments, docs, doc)[root]
 
-    data = handler._payload() if method in ("POST", "PATCH") else {}
-    if method == "GET":
-        if "doc" not in query:
-            return 200, [t for doc in docs for t in _threads(comments, docs, doc)[0].values()]
-        return 200, list(_threads(comments, docs, _doc(docs, query["doc"][0]))[0].values())
 
-    if root:
-        doc, roots, owners = _find(comments, docs, root)
-        thread = roots[root]
-        if method == "DELETE":
-            comments.delete(docs[doc], root)
-            return 200, {"ok": True}
-        if method == "PATCH":
-            # Same fields as the original server; agents use addressed, working and item.
-            if type(data.get("resolved")) is bool:
-                comments.resolve(docs[doc], root, data["resolved"])
-            fields = {}
-            if type(data.get("addressed")) is bool:
-                fields["addressed"] = data["addressed"]
-            if "item" in data:
-                fields["item"] = text_field(data, "item", 600)
-            if type(data.get("working")) is bool:
-                fields["working_at"] = _now() if data["working"] else None
-                fields["working_author"] = text_field(data, "working_author", 80) if data["working"] else None
-            if fields:
-                comments.update_thread(docs[doc], root, **fields)
-            return 200, _threads(comments, docs, doc)[0][root]
-    else:
-        if "doc" not in data:
-            raise ValueError("doc is required")
-        doc, owners = _doc(docs, data["doc"]), {}
-
+def _add_message(comments, docs, doc, root, owners, data):
+    """Start a thread on `doc` (no root), or reply in the thread `root`."""
     body = text_field(data, "body", 5000)
     if not body:
         raise ValueError("comment text is required")
@@ -116,7 +128,26 @@ def _comments(handler, method, root, query, comments, docs):
     thread_id = root or row["id"]
     if not reply_to:
         comments.update_thread(docs[doc], thread_id, working_at=None if agent else _now(), working_author=None)
-    return 201, _threads(comments, docs, doc)[0][thread_id]
+    return 201, _roots(comments, docs, doc)[thread_id]
+
+
+def _comments(handler, method, root, query, comments, docs):
+    data = handler._payload() if method in ("POST", "PATCH") else {}
+    if method == "GET":
+        if "doc" not in query:
+            return 200, [thread for doc in docs for thread in _roots(comments, docs, doc).values()]
+        return 200, list(_roots(comments, docs, _doc(docs, query["doc"][0])).values())
+    if not root:
+        if "doc" not in data:
+            raise ValueError("doc is required")
+        return _add_message(comments, docs, _doc(docs, data["doc"]), None, {}, data)
+    doc, _, owners = _find(comments, docs, root)
+    if method == "DELETE":
+        comments.delete(docs[doc], root)
+        return 200, {"ok": True}
+    if method == "PATCH":
+        return 200, _update_thread(comments, docs, doc, root, data)
+    return _add_message(comments, docs, doc, root, owners, data)
 
 
 class Leases:
@@ -138,11 +169,12 @@ class Leases:
         self._leases, self._lock = {}, threading.Lock()
 
     def _live(self):
-        cutoff = time.time() - self.TTL
-        for doc in [d for d, lease in self._leases.items() if lease["renewed"] < cutoff]:
+        now = time.time()
+        for doc in [doc for doc, lease in self._leases.items() if lease["renewed"] < now - self.TTL]:
             del self._leases[doc]
-        return {d: {"session": l["session"], "age": int(time.time() - l["renewed"]), "agent_author": l["agent_author"]}
-                for d, l in self._leases.items()}
+        return {doc: {"session": lease["session"], "age": int(now - lease["renewed"]),
+                      "agent_author": lease["agent_author"]}
+                for doc, lease in self._leases.items()}
 
     @staticmethod
     def _groups(listed):
@@ -154,85 +186,97 @@ class Leases:
     def _by_group(self, handler, live, listed):
         result = {}
         for group, docs in self._groups(listed).items():
-            sessions = {live[d]["session"] for d in docs if d in live}
-            if len(sessions) == 1 and all(d in live for d in docs):
+            sessions = {live[doc]["session"] for doc in docs if doc in live}
+            if len(sessions) == 1 and all(doc in live for doc in docs):
                 result[group] = live[docs[0]]
-        referer = urllib.parse.urlsplit(handler.headers.get("Referer") or "")
-        target = urllib.parse.parse_qs(referer.query).get("target", [""])[0]
+        # The asking page's own lease, or none, wins over its group's.
+        referer = urlsplit(handler.headers.get("Referer") or "")
+        target = parse_qs(referer.query).get("target", [""])[0]
+        target_query = "target=" + target if target else ""
         for page in listed:
             file, _, page_query = page["file"].partition("?")
-            if "/" + file == referer.path and page_query == ("target=" + target if target else ""):
-                if page["doc"] in live:
-                    result[page["group"]] = live[page["doc"]]
-                else:
-                    result.pop(page["group"], None)
+            if "/" + file != referer.path or page_query != target_query:
+                continue
+            if page["doc"] in live:
+                result[page["group"]] = live[page["doc"]]
+            else:
+                result.pop(page["group"], None)
         return result
 
-    def serve(self, handler, method, query, listed=()):
-        from .server import text_field
+    def _release(self, query, listed):
+        """DELETE ?session=...: drop the session's leases, or only those of the given docs and groups."""
+        session = query.get("session", [""])[0]
+        groups = self._groups(listed)
+        docs = query.get("doc", []) + [doc for group in query.get("group", []) for doc in groups.get(group, [])]
+        for doc, lease in list(self._leases.items()):
+            if lease["session"] == session and (not docs or doc in docs):
+                del self._leases[doc]
 
+    def _claim(self, data, live, listed):
+        """POST {session, docs or group, take_over, partial, agent_author}: claim or renew leases."""
+        session = text_field(data, "session", 100)
+        docs = data.get("docs")
+        if docs is None and isinstance(data.get("group"), str):
+            docs = self._groups(listed).get(data["group"], [])
+            if not docs:
+                raise LookupError("no pages in group %r" % data["group"])
+        if (not session or not isinstance(docs, list) or not docs or len(docs) > 1000
+                or not all(isinstance(doc, str) and 0 < len(doc) <= 200 for doc in docs)):
+            raise ValueError("session and docs (1 to 1000 artifact ids) are required")
+        docs = list(dict.fromkeys(docs))
+        take_over = data.get("take_over") is True
+        partial = data.get("partial") is True
+        held = {doc: live[doc] for doc in docs if doc in live and live[doc]["session"] != session}
+        if held and not take_over and not partial:
+            first = next(iter(held.values()))
+            return 409, {"held": held, "held_by": first["session"], "age": first["age"],
+                         "error": "%d artifact(s) are watched by another session" % len(held)}
+        if take_over:
+            granted = docs
+            previous = {doc: lease["session"] for doc, lease in held.items()}
+            still_held = {}
+        else:
+            granted = [doc for doc in docs if doc not in held]
+            previous = {}
+            still_held = held
+        author = text_field(data, "agent_author", 80)
+        now = time.time()
+        for doc in granted:
+            self._leases[doc] = {"session": session, "renewed": now, "agent_author": author}
+        return 200, {"session": session, "granted": granted, "held": still_held,
+                     "previous": previous, "group": data.get("group")}
+
+    def serve(self, handler, method, query, listed=()):
         with self._lock:
             live = self._live()
             if method == "GET":
                 return 200, {**self._by_group(handler, live, listed), **live}
             if method == "DELETE":
-                session = query.get("session", [""])[0]
-                docs = query.get("doc", []) + [d for g in query.get("group", [])
-                                                for d in self._groups(listed).get(g, [])]
-                for doc in [d for d, l in self._leases.items()
-                            if l["session"] == session and (not docs or d in docs)]:
-                    del self._leases[doc]
+                self._release(query, listed)
                 return 200, {"ok": True}
-            data = handler._payload()
-            session = text_field(data, "session", 100)
-            docs = data.get("docs")
-            if docs is None and isinstance(data.get("group"), str):
-                docs = self._groups(listed).get(data["group"], [])
-                if not docs:
-                    raise LookupError("no pages in group %r" % data["group"])
-            if (not session or not isinstance(docs, list) or not docs or len(docs) > 1000
-                    or not all(isinstance(d, str) and 0 < len(d) <= 200 for d in docs)):
-                raise ValueError("session and docs (1 to 1000 artifact ids) are required")
-            docs = list(dict.fromkeys(docs))
-            take_over, partial = data.get("take_over") is True, data.get("partial") is True
-            held = {d: live[d] for d in docs if d in live and live[d]["session"] != session}
-            if held and not take_over and not partial:
-                first = next(iter(held.values()))
-                return 409, {"held": held, "held_by": first["session"], "age": first["age"],
-                             "error": "%d artifact(s) are watched by another session" % len(held)}
-            granted = docs if take_over else [d for d in docs if d not in held]
-            author = text_field(data, "agent_author", 80)
-            for doc in granted:
-                self._leases[doc] = {"session": session, "renewed": time.time(), "agent_author": author}
-            previous = {d: l["session"] for d, l in held.items()} if take_over else {}
-            return 200, {"session": session, "granted": granted, "held": {} if take_over else held,
-                         "previous": previous, "group": data.get("group")}
+            return self._claim(handler._payload(), live, listed)
 
 
 def _reactions(handler, method, query, comments, docs):
-    from .server import text_field
-
-    data = handler._payload() if method == 'POST' else {}
-    doc = data.get('doc') if method == 'POST' else query.get('doc', [None])[0]
+    data = handler._payload() if method == "POST" else {}
+    doc = data.get("doc") if method == "POST" else query.get("doc", [None])[0]
     if not isinstance(doc, str) or not doc.strip():
-        raise ValueError('doc is required')
+        raise ValueError("doc is required")
     page = docs[_doc(docs, doc)]
-    if method == 'GET':
+    if method == "GET":
         return 200, comments.reactions(page)
-    key = data.get('id')
-    if not isinstance(key, str) or not re.fullmatch(r'[0-9a-f]{32}', key):
-        raise ValueError('invalid comment id')
-    author = text_field(data, 'author', 80)
+    key = data.get("id")
+    if not isinstance(key, str) or not _COMMENT_ID.fullmatch(key):
+        raise ValueError("invalid comment id")
+    author = text_field(data, "author", 80)
     if not author:
-        raise ValueError('author is required')
-    return 200, comments.toggle_reaction(page, key, data.get('emoji'), author)
+        raise ValueError("author is required")
+    return 200, comments.toggle_reaction(page, key, data.get("emoji"), author)
 
 
 def _items(handler, method, query, comments, docs):
     if method == "GET":
-        if "doc" not in query:
-            raise ValueError("doc is required")
-        return 200, comments.item_states(docs[_doc(docs, query["doc"][0])])
+        return 200, comments.item_states(_query_page(docs, query))
     data = handler._payload()
     ids, status = data.get("ids"), data.get("status")
     if (not isinstance(ids, list) or not ids or len(ids) > 100 or status not in _ITEM_STATES
@@ -244,9 +288,7 @@ def _items(handler, method, query, comments, docs):
 def _description(handler, method, query, comments, docs):
     """A GitHub diff view's pull request description: GET ?doc=..., or POST {doc, title, body, author}."""
     if method == "GET":
-        if "doc" not in query:
-            raise ValueError("doc is required")
-        return 200, comments.description(docs[_doc(docs, query["doc"][0])]) or {}
+        return 200, comments.description(_query_page(docs, query)) or {}
     data = handler._payload()
     title, body, author = data.get("title"), data.get("body"), data.get("author")
     if (not isinstance(title, str) or not title.strip() or len(title) > 256 or not isinstance(body, str)
@@ -256,29 +298,51 @@ def _description(handler, method, query, comments, docs):
                                          author.strip())
 
 
-def handle(handler, method, path, query, comments, pages, leases):
-    if path == "/api/description" and method in ("GET", "POST"):
-        serve = lambda: _description(handler, method, query, comments, pages.doc_keys(comments))
-    elif path == "/api/items" and method in ("GET", "PATCH"):
-        serve = lambda: _items(handler, method, query, comments, pages.doc_keys(comments))
-    elif path == "/api/reactions" and method in ("GET", "POST"):
-        serve = lambda: _reactions(handler, method, query, comments, pages.doc_keys(comments))
-    elif path == "/api/leases" and method in ("GET", "POST", "DELETE"):
-        serve = lambda: leases.serve(handler, method, query, pages.listed(comments))
-    else:
-        match = _ROUTE.fullmatch(path)
-        if not match:
-            return False
-        root, replies = match.groups()
-        methods = ("POST",) if replies else ("PATCH", "DELETE") if root else ("GET", "POST")
+# The endpoints besides /api/comments and /api/leases: path -> (function, methods).
+_ENDPOINTS = {
+    "/api/description": (_description, ("GET", "POST")),
+    "/api/items": (_items, ("GET", "PATCH")),
+    "/api/reactions": (_reactions, ("GET", "POST")),
+}
+
+
+def _comment_methods(root, replies):
+    if replies:
+        return ("POST",)
+    if root:
+        return ("PATCH", "DELETE")
+    return ("GET", "POST")
+
+
+def _route(handler, method, path, query, comments, pages, leases):
+    """Answer a request as (status, result), or None when it is not one of these endpoints."""
+    if path == "/api/leases":
+        if method not in ("GET", "POST", "DELETE"):
+            return None
+        return leases.serve(handler, method, query, pages.listed(comments))
+    if path in _ENDPOINTS:
+        endpoint, methods = _ENDPOINTS[path]
         if method not in methods:
-            return False
-        serve = lambda: _comments(handler, method, root, query, comments, pages.doc_keys(comments))
+            return None
+        return endpoint(handler, method, query, comments, pages.doc_keys(comments))
+    match = _ROUTE.fullmatch(path)
+    if not match:
+        return None
+    root, replies = match.groups()
+    if method not in _comment_methods(root, replies):
+        return None
+    return _comments(handler, method, root, query, comments, pages.doc_keys(comments))
+
+
+def handle(handler, method, path, query, comments, pages, leases):
     try:
-        status, result = serve()
+        response = _route(handler, method, path, query, comments, pages, leases)
     except ValueError as error:
-        status, result = 400, {"error": str(error)}
+        response = 400, {"error": str(error)}
     except LookupError as error:
-        status, result = 404, {"error": str(error)}
+        response = 404, {"error": str(error)}
+    if response is None:
+        return False
+    status, result = response
     handler._json(status, result)
     return True

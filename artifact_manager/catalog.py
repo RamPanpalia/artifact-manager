@@ -11,6 +11,10 @@ HTML_FILE = re.compile(r"[a-z0-9][a-z0-9-]{0,63}\.html")
 OPTIONS = {"sidebar": ("overlay", "own"), "comments": ("text", "items")}
 
 
+def _read_manifest(folder):
+    return json.loads((folder / "template.json").read_text(encoding="utf-8"))
+
+
 class Catalog:
     def __init__(self, custom_root):
         self.custom_root = Path(custom_root)
@@ -18,7 +22,7 @@ class Catalog:
     def _load_pack(self, folder):
         if not IDENTIFIER.fullmatch(folder.name):
             raise ValueError("invalid template ID")
-        manifest = json.loads((folder / "template.json").read_text(encoding="utf-8"))
+        manifest = _read_manifest(folder)
         name = manifest["name"]
         version = manifest["version"]
         if not isinstance(name, str) or not name.strip() or len(name) > 100 or type(version) is not int or version < 1:
@@ -48,6 +52,26 @@ class Catalog:
             raise ValueError("template has no preview pages")
         return pages
 
+    def _extend_pack(self, pack, folder):
+        """Add a workspace folder's pages to the bundled template it is named after.
+
+        Pages made from a bundled template live there (its template.json needs only "pages"), so they
+        are served at /pages/<template>/<page>.html with the template's settings.
+        """
+        name, version, pages, options = pack
+        added = self._load_pages(folder, _read_manifest(folder))
+        clash = set(added) & set(pages)
+        if clash:
+            raise ValueError("page id already used by the template: " + ", ".join(sorted(clash)))
+        return name, version, {**pages, **added}, options
+
+    def _load_folder(self, root, folder, packs):
+        if folder.is_symlink() or folder.resolve().parent != root.resolve():
+            raise ValueError("external template folder")
+        if root != BUILTINS and folder.name in packs:
+            return self._extend_pack(packs[folder.name], folder)
+        return self._load_pack(folder)
+
     def discover(self):
         packs, errors = {}, []
         for root in (BUILTINS, self.custom_root):
@@ -57,21 +81,7 @@ class Catalog:
                 if not folder.is_dir():
                     continue
                 try:
-                    if folder.is_symlink() or folder.resolve().parent != root.resolve():
-                        raise ValueError("external template folder")
-                    if root != BUILTINS and folder.name in packs:
-                        # Pages made from a bundled template: the workspace folder named after it adds its
-                        # pages to that template (its template.json needs only "pages"), so they are served
-                        # at /pages/<template>/<page>.html with the template's settings.
-                        name, version, pages, options = packs[folder.name]
-                        manifest = json.loads((folder / "template.json").read_text(encoding="utf-8"))
-                        added = self._load_pages(folder, manifest)
-                        if set(added) & set(pages):
-                            raise ValueError("page id already used by the template: "
-                                             + ", ".join(sorted(set(added) & set(pages))))
-                        packs[folder.name] = (name, version, {**pages, **added}, options)
-                        continue
-                    packs[folder.name] = self._load_pack(folder)
+                    packs[folder.name] = self._load_folder(root, folder, packs)
                 except (OSError, ValueError, KeyError, TypeError) as error:
                     if root == BUILTINS:
                         raise
@@ -88,6 +98,10 @@ class Catalog:
 
     def document(self, template, page):
         packs, _ = self.discover()
-        if template in packs and page in packs[template][2]:
-            return packs[template][2][page][1]
-        return None
+        if template not in packs:
+            return None
+        _, _, pages, _ = packs[template]
+        if page not in pages:
+            return None
+        _, path = pages[page]
+        return path

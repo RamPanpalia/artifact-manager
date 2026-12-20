@@ -11,12 +11,13 @@
     requestAnimationFrame(() => {
       if (document.activeElement !== area) return;
       const rect = area.getBoundingClientRect();
-      const top = header.getBoundingClientRect().bottom;
+      // The header sticks to the panel's top and the composer to its bottom: other editors must stay between them.
+      const visibleTop = header.getBoundingClientRect().bottom;
       const visibleBottom = composer.contains(area)
         ? panel.getBoundingClientRect().bottom
         : composer.getBoundingClientRect().top;
       if (rect.bottom > visibleBottom) panel.scrollTop += rect.bottom - visibleBottom + 4;
-      else if (rect.top < top) panel.scrollTop -= top - rect.top + 4;
+      else if (rect.top < visibleTop) panel.scrollTop -= visibleTop - rect.top + 4;
       if (area.selectionStart === area.value.length) area.scrollTop = area.scrollHeight;
     });
   }

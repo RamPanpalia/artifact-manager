@@ -18,6 +18,7 @@ import threading
 from . import local_diff
 
 _RESERVED = {'local', 'wt', 'br'}
+_SAVED_SLUG = re.compile(r'[A-Za-z0-9_-]{1,40}')
 
 
 def toplevel(path):
@@ -26,9 +27,18 @@ def toplevel(path):
     return Path(top).resolve() if top else None
 
 
+def _same_path_key(path):
+    return os.path.normcase(str(path))
+
+
 def _common_dir(path):
     common = local_diff._run(path, 'rev-parse', '--path-format=absolute', '--git-common-dir')
-    return os.path.normcase(str(Path(common).resolve())) if common else None
+    return _same_path_key(Path(common).resolve()) if common else None
+
+
+def _prefix(slug):
+    """The prefix of a repository's view ids: none for the primary repository."""
+    return slug + '.' if slug else ''
 
 
 class Repos:
@@ -36,19 +46,24 @@ class Repos:
         self.primary = Path(primary).resolve()
         self.store = Path(store) if store else None
         self._lock = threading.Lock()
-        self._items = []          # [{'slug', 'path'}], the primary first
-        saved = []
-        if self.store and self.store.is_file():
-            try:
-                saved = json.loads(self.store.read_text(encoding='utf-8')).get('repos', [])
-            except (OSError, ValueError, AttributeError):
-                saved = []
-        self._items.append({'slug': '', 'path': self.primary})
-        for entry in saved:
-            if isinstance(entry, dict) and isinstance(entry.get('path'), str) and isinstance(entry.get('slug'), str):
-                path = Path(entry['path'])
-                if path != self.primary and re.fullmatch(r'[A-Za-z0-9_-]{1,40}', entry['slug']):
-                    self._items.append({'slug': entry['slug'], 'path': path})
+        self._items = [{'slug': '', 'path': self.primary}]   # [{'slug', 'path'}], the primary first
+        for entry in self._load():
+            if not isinstance(entry, dict):
+                continue
+            slug, path = entry.get('slug'), entry.get('path')
+            if not (isinstance(slug, str) and isinstance(path, str)):
+                continue
+            if Path(path) != self.primary and _SAVED_SLUG.fullmatch(slug):
+                self._items.append({'slug': slug, 'path': Path(path)})
+
+    def _load(self):
+        """The saved entries of the store, or [] when there is none or it can't be read."""
+        if not (self.store and self.store.is_file()):
+            return []
+        try:
+            return json.loads(self.store.read_text(encoding='utf-8')).get('repos', [])
+        except (OSError, ValueError, AttributeError):
+            return []
 
     def _save(self):
         if not self.store:
@@ -82,7 +97,7 @@ class Repos:
         common = _common_dir(root)
         with self._lock:
             for r in self._items:
-                if os.path.normcase(str(r['path'])) == os.path.normcase(str(root)):
+                if _same_path_key(r['path']) == _same_path_key(root):
                     return 'listed', r['slug'], r['path']
             for r in self._items:
                 if common and _common_dir(r['path']) == common:
@@ -104,30 +119,30 @@ class Repos:
         """Every repository's views, for the diff page's menu."""
         repos, targets, base = [], [], None
         for r in self.listing():
-            if not r['path'].is_dir():
-                repos.append({'slug': r['slug'], 'name': r['path'].name, 'path': str(r['path']),
-                              'primary': not r['slug'], 'missing': True})
+            slug, path = r['slug'], r['path']
+            repo = {'slug': slug, 'name': path.name, 'path': str(path), 'primary': not slug}
+            if not path.is_dir():
+                repos.append({**repo, 'missing': True})
                 continue
-            listed = local_diff.targets(r['path'])
-            prefix = r['slug'] + '.' if r['slug'] else ''
-            repos.append({'slug': r['slug'], 'name': r['path'].name, 'path': str(r['path']),
-                          'primary': not r['slug'], 'base': listed['base']})
-            if not r['slug']:
+            listed = local_diff.targets(path)
+            repos.append({**repo, 'base': listed['base']})
+            if not slug:
                 base = listed['base']
             for t in listed['targets']:
-                targets.append({**t, 'id': prefix + t['id'], 'repo': r['slug'], 'repoName': r['path'].name})
+                targets.append({**t, 'id': _prefix(slug) + t['id'], 'repo': slug, 'repoName': path.name})
         return {'base': base, 'repos': repos, 'targets': targets}
 
     def snapshot(self, target_id, full_context=False, only=None):
         """The diff of one listed view; unknown ids raise LookupError."""
+        # Longest slug first, and the primary repository (no prefix) last.
         for r in sorted(self.listing(), key=lambda r: -len(r['slug'])):
-            prefix = r['slug'] + '.' if r['slug'] else ''
-            if r['slug'] and not target_id.startswith(prefix):
+            slug = r['slug']
+            if slug and not target_id.startswith(_prefix(slug)):
                 continue
-            rest = target_id[len(prefix):]
-            if not r['slug'] and rest.split('.', 1)[0] not in _RESERVED:
+            view_id = target_id[len(_prefix(slug)):]
+            if not slug and view_id.split('.', 1)[0] not in _RESERVED:
                 continue
-            result = local_diff.snapshot_target(r['path'], rest, full_context=full_context, only=only)
-            result['target'] = {**result['target'], 'id': target_id, 'repo': r['slug'], 'repoName': r['path'].name}
+            result = local_diff.snapshot_target(r['path'], view_id, full_context=full_context, only=only)
+            result['target'] = {**result['target'], 'id': target_id, 'repo': slug, 'repoName': r['path'].name}
             return result
         raise LookupError('Unknown diff target')

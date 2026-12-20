@@ -1,28 +1,46 @@
 /* Overlay page list for templates without their own page sidebar.
-   With data-diff-targets (the GitHub diff page), it also lists what that page can review: each
-   worktree's uncommitted changes and each branch against the base branch, from /api/local-diff/targets.
    The server adds <script src="/template-nav.js" data-template="…" data-page="…">. A button in the
    top-left corner opens a left sidebar listing the template's pages. It renders in a shadow root, so
-   the page's styles and this list's styles never meet. */
+   the page's styles and this list's styles never meet.
+   Optional attributes:
+   - data-mount: a selector for an element to hold the button inline, instead of the top-left corner.
+   - data-diff-targets (the GitHub diff page): list what that page can review instead of the pages:
+     each worktree's uncommitted changes and each branch against the base branch, from
+     /api/local-diff/targets. */
 (function () {
   "use strict";
   var script = document.currentScript;
-  var TEMPLATE = script.getAttribute("data-template"), PAGE = script.getAttribute("data-page");
+  var TEMPLATE = script.getAttribute("data-template");
+  var PAGE = script.getAttribute("data-page");
   var DIFF_TARGETS = script.hasAttribute("data-diff-targets");
-  // data-mount: a selector for an element to hold the button inline, instead of the top-left corner.
   var MOUNT = script.getAttribute("data-mount");
+
   var DOC_ICON = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 1.5h5.2L13 5.3V13a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 13V3a1.5 1.5 0 0 1 1-1.5Zm5 .9V5a.8.8 0 0 0 .8.8h2.6M5.5 8.5h5M5.5 11h3.5' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")";
+  // Octicons file-directory and git-branch, as masks.
+  var ICON_WORKTREE = maskIcon("M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z");
+  var ICON_BRANCH = maskIcon("M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z");
+  var ICON_LIST = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  var ICON_CLOSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+
+  function maskIcon(path) {
+    return "url(\"data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='" + path + "'/></svg>") + "\")";
+  }
+
   // Mask for the glass: fully present for `hold` px, then fading to nothing at `end` px along a
   // smootherstep curve sampled at many stops, so the fade has no bands or kinks.
-  function fade(hold, end) {
-    var stops = ["#000 0"], n = 32;
-    for (var i = 0; i <= n; i++) {
-      var t = i / n, s = t * t * t * (t * (t * 6 - 15) + 10);
-      stops.push("rgba(0,0,0," + (1 - s).toFixed(3) + ") " + Math.round(hold + (end - hold) * t) + "px");
+  function fadeMask(hold, end) {
+    var steps = 32;
+    var stops = ["#000 0"];
+    for (var i = 0; i <= steps; i++) {
+      var t = i / steps;
+      var eased = t * t * t * (t * (t * 6 - 15) + 10);
+      var alpha = (1 - eased).toFixed(3);
+      var offset = Math.round(hold + (end - hold) * t);
+      stops.push("rgba(0,0,0," + alpha + ") " + offset + "px");
     }
     return "linear-gradient(to right," + stops.join(",") + ")";
   }
-  var GLASS_MASK = fade(220, 400);
+  var GLASS_MASK = fadeMask(220, 400);
   var CSS = [
     ":host{all:initial;--bg:#fff;--side:#f7f8f9;--text:#172b4d;--subtle:#44546f;--faint:#626f86;--border:#dcdfe4;",
     "--hover:#091e420f;--on-bg:#e9f2ff;--on:#0c66e4;--shadow:0 8px 24px #1e1f2126,0 0 1px #1e1f214f;",
@@ -80,8 +98,6 @@
     ".foot{padding:10px 8px}",
     ".empty{padding:6px 16px;color:var(--faint)}"
   ].join("");
-  var ICON_LIST = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
-  var ICON_CLOSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
 
   function el(tag, props, children) {
     var node = document.createElement(tag);
@@ -94,32 +110,46 @@
     return node;
   }
 
+  function markCurrent(link) {
+    link.classList.add("on");
+    link.setAttribute("aria-current", "page");
+  }
+
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+
   var host = el("am-template-nav");
   var root = host.attachShadow({ mode: "open" });
   root.appendChild(el("style", { text: CSS }));
-  var openBtn = el("button", { class: "open-btn", type: "button", title: "Pages", "aria-label": "Show pages",
+
+  var openTitle = "Pages";
+  var openLabel = "Show pages";
+  if (DIFF_TARGETS) {
+    openTitle = "Worktrees and branches";
+    openLabel = "Show worktrees and branches";
+  }
+  var openBtn = el("button", { class: "open-btn", type: "button", title: openTitle, "aria-label": openLabel,
                                "aria-expanded": "false", "aria-controls": "am-pages", html: ICON_LIST });
   var title = el("div", { class: "title", text: "Pages" });
   var closeBtn = el("button", { class: "close", type: "button", "aria-label": "Close pages", html: ICON_CLOSE });
   var list = el("nav", { "aria-label": "Pages in this template" });
-  var glass = el("div", { class: "glass" });
   var worktrees = el("nav", { "aria-label": "Uncommitted changes by worktree" });
   var branches = el("nav", { "aria-label": "Branches" });
-  var panel = el("aside", { class: "panel", id: "am-pages", role: "dialog", "aria-modal": "true", "aria-label": "Pages" },
-    (DIFF_TARGETS ? [
-      el("div", { class: "head" }, [title, closeBtn]),
-      worktrees, branches
-    ] : [
-      el("div", { class: "head" }, [title, closeBtn]),
-      el("div", { class: "label", text: "Pages" }),
-      list
-    ]).concat([el("div", { class: "foot" }, [el("a", { href: "/", text: "← All templates" })])]));
-  if (DIFF_TARGETS) {
-    panel.querySelectorAll("nav").forEach(function (n) { n.style.flex = "none"; });
-    openBtn.title = "Worktrees and branches";
-    openBtn.setAttribute("aria-label", "Show worktrees and branches");
-  }
   var scrim = el("div", { class: "scrim" });
+  var glass = el("div", { class: "glass" });
+
+  var listing;
+  if (DIFF_TARGETS) {
+    worktrees.style.flex = "none";
+    branches.style.flex = "none";
+    listing = [worktrees, branches];
+  } else {
+    listing = [el("div", { class: "label", text: "Pages" }), list];
+  }
+  var panel = el("aside", { class: "panel", id: "am-pages", role: "dialog", "aria-modal": "true", "aria-label": "Pages" },
+    [el("div", { class: "head" }, [title, closeBtn])]
+      .concat(listing)
+      .concat([el("div", { class: "foot" }, [el("a", { href: "/", text: "← All templates" })])]));
+
   root.appendChild(openBtn);
   root.appendChild(scrim);
   root.appendChild(glass);
@@ -128,8 +158,12 @@
   function setOpen(open) {
     host.classList.toggle("open", open);
     openBtn.setAttribute("aria-expanded", String(open));
-    if (open) { var on = list.querySelector("a.on") || list.querySelector("a") || closeBtn; on.focus(); }
-    else openBtn.focus();
+    if (open) {
+      var focusTarget = list.querySelector("a.on") || list.querySelector("a") || closeBtn;
+      focusTarget.focus();
+    } else {
+      openBtn.focus();
+    }
   }
   openBtn.addEventListener("click", function () { setOpen(true); });
   closeBtn.addEventListener("click", function () { setOpen(false); });
@@ -141,64 +175,112 @@
   // Follow the page's theme: an explicit data-theme on <html>, else the system setting.
   var media = matchMedia("(prefers-color-scheme: dark)");
   function applyTheme() {
-    var set = document.documentElement.getAttribute("data-theme");
-    host.classList.toggle("dark", set ? set === "dark" : media.matches);
+    var theme = document.documentElement.getAttribute("data-theme");
+    var dark = theme ? theme === "dark" : media.matches;
+    host.classList.toggle("dark", dark);
   }
   applyTheme();
   if (media.addEventListener) media.addEventListener("change", applyTheme);
   new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
-  // Octicons file-directory and git-branch, as masks.
-  function maskIcon(path) {
-    return "url(\"data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='" + path + "'/></svg>") + "\")";
+  // One server reviews every registered repository. With only one, its targets go straight into the
+  // worktrees and branches lists. With more, each gets its own section inside the worktrees list,
+  // headed by its folder name, with its worktrees and then its branches.
+  function repoSections(repos) {
+    var sections = {};
+    repos.forEach(function (repo) {
+      if (repos.length <= 1) {
+        sections[repo.slug] = { worktrees: worktrees, branches: branches };
+        return;
+      }
+      var name = repo.name + (repo.missing ? " (folder not found)" : "");
+      var repoWorktrees = el("div", { class: "repo-targets" });
+      var repoBranches = el("div", { class: "repo-targets" });
+      worktrees.appendChild(el("div", { class: "repo-name", title: repo.path || "", text: name }));
+      worktrees.appendChild(repoWorktrees);
+      worktrees.appendChild(repoBranches);
+      sections[repo.slug] = { worktrees: repoWorktrees, branches: repoBranches };
+    });
+    return sections;
   }
-  var ICON_WORKTREE = maskIcon("M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z");
-  var ICON_BRANCH = maskIcon("M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z");
-  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+
+  // A repository with nothing to review leaves the list entirely.
+  function removeEmptyRepos() {
+    worktrees.querySelectorAll(".repo-name").forEach(function (head) {
+      var repoWorktrees = head.nextElementSibling;
+      var repoBranches = repoWorktrees && repoWorktrees.nextElementSibling;
+      if (repoWorktrees && repoBranches && !repoWorktrees.children.length && !repoBranches.children.length) {
+        head.remove();
+        repoWorktrees.remove();
+        repoBranches.remove();
+      }
+    });
+  }
+
+  // Only views with something to review: a worktree with uncommitted changes, a branch with commits
+  // since the base (with none, its diff is empty or the same as its worktree's, listed already).
+  // The open view stays, so the list still shows where you are.
+  function worthListing(target, current) {
+    if (target.id === current) return true;
+    if (target.kind === "uncommitted") return target.changes !== 0;
+    return target.commits !== 0;
+  }
+
+  function changesText(changes) {
+    if (changes == null) return "";
+    if (changes) return plural(changes, "changed file", "changed files");
+    return "no changes";
+  }
+
+  function commitsText(target, base) {
+    if (target.commits == null) return "";
+    if (target.name === base) return "base branch";
+    return plural(target.commits, "commit", "commits") + " ahead";
+  }
+
+  function targetLink(target, base, current) {
+    var uncommitted = target.kind === "uncommitted";
+    var meta;
+    var linkTitle;
+    if (uncommitted) {
+      meta = [target.branch || "detached HEAD", changesText(target.changes)];
+      linkTitle = "Uncommitted changes in " + target.name;
+    } else {
+      meta = [commitsText(target, base), target.path ? "checked out" : ""];
+      linkTitle = target.name + (base ? " compared with " + base : "");
+    }
+    var query = target.id === "local" ? "" : "?target=" + encodeURIComponent(target.id);
+    var link = el("a", { class: "target", href: location.pathname + query, title: linkTitle },
+      [el("div", { class: "target-text" }, [
+        el("span", { text: target.name }),
+        el("span", { class: "target-meta", text: meta.filter(Boolean).join(" · ") })
+      ])]);
+    link.style.setProperty("--icon", uncommitted ? ICON_WORKTREE : ICON_BRANCH);
+    if (target.id === current) markCurrent(link);
+    return link;
+  }
+
   function loadTargets() {
     var current = new URLSearchParams(location.search).get("target") || "local";
     fetch("/api/local-diff/targets", { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error();
       return r.json();
     }).then(function (data) {
-      worktrees.textContent = ""; branches.textContent = "";
-      // One server reviews every registered repository: with more than one, each gets its own section,
-      // headed by its folder name, with its worktrees and then its branches.
-      var repos = data.repos || [{ slug: "", base: data.base }], several = repos.length > 1;
-      var baseOf = {}; repos.forEach(function (r) { baseOf[r.slug] = r.base; });
-      var sections = {};
-      repos.forEach(function (r) {
-        if (!several) { sections[r.slug] = { worktrees: worktrees, branches: branches }; return; }
-        var head = el("div", { class: "repo-name", title: r.path || "", text: r.name + (r.missing ? " (folder not found)" : "") });
-        var w = el("div", { class: "repo-targets" }), b = el("div", { class: "repo-targets" });
-        worktrees.appendChild(head); worktrees.appendChild(w); worktrees.appendChild(b);
-        sections[r.slug] = { worktrees: w, branches: b };
+      worktrees.textContent = "";
+      branches.textContent = "";
+      var repos = data.repos || [{ slug: "", base: data.base }];
+      var baseOf = {};
+      repos.forEach(function (repo) { baseOf[repo.slug] = repo.base; });
+      var sections = repoSections(repos);
+      var shown = data.targets.filter(function (target) { return worthListing(target, current); });
+      shown.forEach(function (target) {
+        var repo = target.repo || "";
+        var base = baseOf[repo] || data.base;
+        var section = sections[repo] || sections[""];
+        var into = target.kind === "uncommitted" ? section.worktrees : section.branches;
+        into.appendChild(targetLink(target, base, current));
       });
-      // Only views with something to review: a worktree with uncommitted changes, a branch with commits
-      // since the base (with none, its diff is empty or the same as its worktree's, listed already).
-      // The open view stays, so the list still shows where you are.
-      var shown = data.targets.filter(function (t) {
-        return t.id === current || (t.kind === "uncommitted" ? t.changes !== 0 : t.commits !== 0);
-      });
-      shown.forEach(function (t) {
-        var base = baseOf[t.repo || ""] || data.base, section = sections[t.repo || ""] || sections[""];
-        var meta = t.kind === "uncommitted"
-          ? [t.branch || "detached HEAD", t.changes == null ? "" : t.changes ? plural(t.changes, "changed file", "changed files") : "no changes"]
-          : [t.commits == null ? "" : t.name === base ? "base branch" : plural(t.commits, "commit", "commits") + " ahead",
-             t.path ? "checked out" : ""];
-        var a = el("a", { class: "target", href: location.pathname + (t.id === "local" ? "" : "?target=" + encodeURIComponent(t.id)),
-                          title: t.kind === "uncommitted" ? "Uncommitted changes in " + t.name : t.name + (base ? " compared with " + base : "") },
-                   [el("div", { class: "target-text" }, [el("span", { text: t.name }),
-                                                          el("span", { class: "target-meta", text: meta.filter(Boolean).join(" · ") })])]);
-        a.style.setProperty("--icon", t.kind === "uncommitted" ? ICON_WORKTREE : ICON_BRANCH);
-        if (t.id === current) { a.classList.add("on"); a.setAttribute("aria-current", "page"); }
-        (t.kind === "uncommitted" ? section.worktrees : section.branches).appendChild(a);
-      });
-      // A repository with nothing to review leaves the list entirely.
-      worktrees.querySelectorAll(".repo-name").forEach(function (head) {
-        var w = head.nextElementSibling, b = w && w.nextElementSibling;
-        if (w && b && !w.children.length && !b.children.length) { head.remove(); w.remove(); b.remove(); }
-      });
+      removeEmptyRepos();
       if (!shown.length) worktrees.appendChild(el("div", { class: "empty", text: "No changes in any worktree or branch." }));
     }).catch(function () {
       worktrees.textContent = "";
@@ -211,21 +293,26 @@
   }
 
   fetch("/api/catalog", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (catalog) {
-    var template = catalog.templates.filter(function (t) { return t.id === TEMPLATE; })[0];
+    var template = catalog.templates.find(function (t) { return t.id === TEMPLATE; });
     if (!template) return;
     title.textContent = template.name;
-    template.pages.slice().sort(function (a, b) { return a.title.localeCompare(b.title); }).forEach(function (p) {
-      var a = el("a", { class: "page", href: "/?page=" + encodeURIComponent(template.id) + "/" + encodeURIComponent(p.id),
-                        title: p.title }, [el("span", { text: p.title })]);
-      if (p.id === PAGE) { a.classList.add("on"); a.setAttribute("aria-current", "page"); }
-      list.appendChild(a);
+    var pages = template.pages.slice().sort(function (a, b) { return a.title.localeCompare(b.title); });
+    pages.forEach(function (page) {
+      var href = "/?page=" + encodeURIComponent(template.id) + "/" + encodeURIComponent(page.id);
+      var link = el("a", { class: "page", href: href, title: page.title }, [el("span", { text: page.title })]);
+      if (page.id === PAGE) markCurrent(link);
+      list.appendChild(link);
     });
-    if (!template.pages.length) list.appendChild(el("div", { class: "empty", text: "No pages yet." }));
+    if (!pages.length) list.appendChild(el("div", { class: "empty", text: "No pages yet." }));
   }).catch(function () {
     list.appendChild(el("div", { class: "empty", text: "Couldn't load the pages." }));
   });
 
   var mount = MOUNT && document.querySelector(MOUNT);
-  if (mount) { host.classList.add("inline"); mount.appendChild(host); }
-  else (document.body || document.documentElement).appendChild(host);
+  if (mount) {
+    host.classList.add("inline");
+    mount.appendChild(host);
+  } else {
+    (document.body || document.documentElement).appendChild(host);
+  }
 })();

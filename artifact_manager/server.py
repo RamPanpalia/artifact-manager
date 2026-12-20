@@ -2,25 +2,21 @@
 import json
 import os
 import socket
+import sqlite3
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import sqlite3
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+
 from . import original_comments, viewer
+from .original_comments import text_field  # noqa: F401  (still importable from here)
 from .repos import Repos
 
-
-def text_field(data, key, size):
-    value = data.get(key)
-    if value is None:
-        return None
-    if not isinstance(value, str) or len(value) > size:
-        raise ValueError("invalid " + key)
-    return value.strip() or None
-
-
 APP_ID = "artifact-manager"
+# Requests that change the server itself (register a repository, shut down) come from the CLI, which sends
+# this header; a web page can't send it to another origin without a CORS preflight, which is never allowed.
+CLI_HEADER = "X-Artifact-Manager"
+LOCAL_DIFF_PATHS = ("/api/local-diff", "/api/local-diff/targets")
 
 
 class _Server(ThreadingHTTPServer):
@@ -36,9 +32,14 @@ class _Server(ThreadingHTTPServer):
         super().server_bind()
 
 
-# Requests that change the server itself (register a repository, shut down) come from the CLI, which sends
-# this header; a web page can't send it to another origin without a CORS preflight, which is never allowed.
-CLI_HEADER = "X-Artifact-Manager"
+def _local_diff_query_allowed(query):
+    """Whether a local diff request asks only for what the page itself asks for."""
+    if not set(query) <= {"context", "target", "file"}:
+        return False
+    if query.get("context", ["full"]) != ["full"] or len(query.get("target", ["local"])) != 1:
+        return False
+    # One file at a time, and only with its full context.
+    return "file" not in query or ("context" in query and len(query["file"]) == 1)
 
 
 def make_server(port, catalog, comments, repo=None, repos=None):
@@ -73,64 +74,88 @@ def make_server(port, catalog, comments, repo=None, repos=None):
                 raise ValueError("expected a JSON object")
             return result
 
+        def _is_local(self, method):
+            """Whether the request comes from the local viewer: its Host, and its Origin for changes."""
+            port = self.server.server_port
+            host = self.headers.get("Host")
+            if host not in {f"127.0.0.1:{port}", f"localhost:{port}"}:
+                return False
+            origin = self.headers.get("Origin")
+            return method == "GET" or origin is None or origin == "http://" + host
+
+        def _serve_local_diff(self, path, query):
+            # Only targets the server lists itself (worktrees and branches of the configured
+            # repository); the page never passes a path.
+            if self.headers.get("Sec-Fetch-Site") == "cross-site" or not _local_diff_query_allowed(query):
+                return self._json(403, {"error": "Use the configured local repository"})
+            if path.endswith("/targets"):
+                return self._json(200, repos.targets())
+            try:
+                snapshot = repos.snapshot(query.get("target", ["local"])[0], full_context="context" in query,
+                                          only=query.get("file", [None])[0])
+            except LookupError as error:
+                return self._json(404, {"error": str(error)})
+            except ValueError as error:
+                return self._json(409, {"error": str(error)})
+            return self._json(200, snapshot)
+
+        def _serve_get(self, path, query):
+            """Answer a GET request; False when nothing serves the path."""
+            if path == "/api/health":
+                # Lets `artifact-manager` find a server that is already running and reuse it.
+                self._json(200, {"app": APP_ID, "pid": os.getpid(), "repo": str(repo), "repos": len(repos.listing())})
+                return True
+            if path == "/api/repos":
+                self._json(200, [{"slug": r["slug"], "path": str(r["path"])} for r in repos.listing()])
+                return True
+            if path in LOCAL_DIFF_PATHS:
+                self._serve_local_diff(path, query)
+                return True
+            if viewer.serve(self, path, query, pages, comments):
+                return True
+            if path == "/api/catalog":
+                self._json(200, catalog.listing())
+                return True
+            return False
+
+        def _serve_cli(self, method, path, query):
+            """Answer a request from the CLI; False when nothing serves it."""
+            if path == "/api/shutdown" and method == "POST":
+                # `artifact-manager restart`: answer, then stop serving so the new server can bind.
+                self._json(200, {"stopping": os.getpid()})
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return True
+            if path == "/api/repos" and method == "POST":
+                data = self._payload()
+                if not isinstance(data.get("path"), str) or not Path(data["path"]).is_absolute():
+                    raise ValueError("an absolute path is required")
+                status, slug, owner = repos.add(Path(data["path"]))
+                self._json(200, {"status": status, "slug": slug, "path": str(owner)})
+                return True
+            if path == "/api/repos" and method == "DELETE":
+                slug = query.get("slug", [""])[0]
+                repos.remove(slug)
+                self._json(200, {"removed": slug})
+                return True
+            return False
+
         def _dispatch(self, method):
             try:
-                port = self.server.server_port
-                hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
-                host = self.headers.get("Host")
-                origin = self.headers.get("Origin")
-                if host not in hosts or (method != "GET" and origin is not None and origin != "http://" + host):
+                if not self._is_local(method):
                     return self._json(403, {"error": "request must come from the local viewer"})
-                path = urlsplit(self.path).path
-                query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+                url = urlsplit(self.path)
+                path = url.path
+                query = parse_qs(url.query, keep_blank_values=True)
                 if original_comments.handle(self, method, path, query, comments, pages, leases):
                     return
                 if method == "GET":
-                    if path == "/api/health":
-                        # Lets `artifact-manager` find a server that is already running and reuse it.
-                        return self._json(200, {"app": APP_ID, "pid": os.getpid(), "repo": str(repo),
-                                                "repos": len(repos.listing())})
-                    if path == "/api/repos":
-                        return self._json(200, [{"slug": r["slug"], "path": str(r["path"])} for r in repos.listing()])
-                    if path in ('/api/local-diff', '/api/local-diff/targets'):
-                        # Only targets the server lists itself (worktrees and branches of the configured
-                        # repository); the page never passes a path.
-                        allowed = (set(query) <= {'context', 'target', 'file'} and query.get('context', ['full']) == ['full']
-                                   and len(query.get('target', ['local'])) == 1
-                                   and ('file' not in query or ('context' in query and len(query['file']) == 1)))
-                        if self.headers.get('Sec-Fetch-Site') == 'cross-site' or not allowed:
-                            return self._json(403, {'error': 'Use the configured local repository'})
-                        from . import local_diff
-                        if path.endswith('/targets'):
-                            return self._json(200, repos.targets())
-                        try:
-                            return self._json(200, repos.snapshot(
-                                query.get('target', ['local'])[0], full_context='context' in query,
-                                only=query.get('file', [None])[0]))
-                        except LookupError as error:
-                            return self._json(404, {'error': str(error)})
-                        except ValueError as error:
-                            return self._json(409, {'error': str(error)})
-                    if viewer.serve(self, path, query, pages, comments):
-                        return
-                    if path == "/api/catalog":
-                        return self._json(200, catalog.listing())
-                elif path in ("/api/repos", "/api/shutdown") and self.headers.get(CLI_HEADER) == "cli":
-                    if path == "/api/shutdown" and method == "POST":
-                        # `artifact-manager restart`: answer, then stop serving so the new server can bind.
-                        self._json(200, {"stopping": os.getpid()})
-                        threading.Thread(target=self.server.shutdown, daemon=True).start()
-                        return
-                    if path == "/api/repos" and method == "POST":
-                        data = self._payload()
-                        if not isinstance(data.get("path"), str) or not Path(data["path"]).is_absolute():
-                            raise ValueError("an absolute path is required")
-                        status, slug, owner = repos.add(Path(data["path"]))
-                        return self._json(200, {"status": status, "slug": slug, "path": str(owner)})
-                    if path == "/api/repos" and method == "DELETE":
-                        repos.remove(query.get("slug", [""])[0])
-                        return self._json(200, {"removed": query.get("slug", [""])[0]})
-                return self._json(404, {"error": "not found"})
+                    handled = self._serve_get(path, query)
+                elif self.headers.get(CLI_HEADER) == "cli":
+                    handled = self._serve_cli(method, path, query)
+                else:
+                    handled = False
+                if not handled:
+                    self._json(404, {"error": "not found"})
             except LookupError as error:
                 return self._json(404, {"error": str(error)})
             except ValueError as error:

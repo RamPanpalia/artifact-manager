@@ -10,10 +10,13 @@
 """
 import argparse
 import json
+import os
 from pathlib import Path
+import signal
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from . import agent
@@ -28,16 +31,22 @@ def running(port):
             data = json.load(response)
     except (OSError, ValueError):
         return None
-    return data if isinstance(data, dict) and data.get("app") == "artifact-manager" else None
+    if isinstance(data, dict) and data.get("app") == "artifact-manager":
+        return data
+    return None
+
+
+def cli_request(port, method, path, body=None):
+    """A request for the running server's CLI-only endpoints, which need the CLI header."""
+    data = json.dumps(body).encode() if body is not None else None
+    return urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, method=method,
+                                  headers={"Content-Type": "application/json", "X-Artifact-Manager": "cli"})
 
 
 def control(port, method, path, body=None):
-    """A request to the running server's CLI-only endpoints (repositories, shutdown)."""
-    data = json.dumps(body).encode() if body is not None else None
-    request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, method=method,
-                                     headers={"Content-Type": "application/json", "X-Artifact-Manager": "cli"})
+    """Call the running server's CLI-only endpoints (repositories, shutdown); exits on an HTTP error."""
     try:
-        with urllib.request.urlopen(request, timeout=15) as response:
+        with urllib.request.urlopen(cli_request(port, method, path, body), timeout=15) as response:
             return json.load(response)
     except urllib.error.HTTPError as error:
         message = json.loads(error.read() or b"{}").get("error") or str(error)
@@ -47,15 +56,15 @@ def control(port, method, path, body=None):
 def register(port, repo):
     """Add `repo` to the server already running on `port`, so its diffs are reviewed there too."""
     result = control(port, "POST", "/api/repos", {"path": str(Path(repo).resolve())})
-    url = f"http://127.0.0.1:{port}/"
+    path = result["path"]
     if result["status"] == "added":
-        print(f"Artifact Manager is already running: {url}. Added {result['path']} to it; pick it from the "
-              f"menu on the GitHub diff page.", flush=True)
+        detail = f"Added {path} to it; pick it from the menu on the GitHub diff page."
     elif result["status"] == "worktree":
-        print(f"Artifact Manager is already running: {url}. This checkout is a worktree of {result['path']}, "
-              f"which it already reviews; pick it from the menu on the GitHub diff page.", flush=True)
+        detail = (f"This checkout is a worktree of {path}, which it already reviews; pick it from the menu "
+                  f"on the GitHub diff page.")
     else:
-        print(f"Artifact Manager is already running: {url}. It already reviews {result['path']}.", flush=True)
+        detail = f"It already reviews {path}."
+    print(f"Artifact Manager is already running: http://127.0.0.1:{port}/. {detail}", flush=True)
 
 
 def serve(args, parser):
@@ -86,27 +95,28 @@ def serve(args, parser):
             pass
 
 
+def stop(port, info):
+    """Stop the server on `port`, whose health record is `info`, and wait until it has stopped."""
+    try:
+        urllib.request.urlopen(cli_request(port, "POST", "/api/shutdown", {}), timeout=15).close()
+    except urllib.error.HTTPError as error:
+        if error.code != 404 or not isinstance(info.get("pid"), int):
+            raise
+        # A server from before `restart` existed has no shutdown endpoint; stop it by the pid it reports.
+        os.kill(info["pid"], signal.SIGTERM)
+    deadline = time.monotonic() + 15
+    while running(port):
+        if time.monotonic() > deadline:
+            sys.exit(f"artifact-manager: the server on port {port} (pid {info.get('pid')}) did not stop.")
+        time.sleep(0.2)
+    print(f"Stopped the server on port {port} (pid {info.get('pid')}).", flush=True)
+
+
 def restart(args, parser):
     """Stop the server on this port and start it again with this checkout's code (same port and workspace)."""
     info = running(args.port)
     if info:
-        request = urllib.request.Request(f"http://127.0.0.1:{args.port}/api/shutdown", data=b"{}", method="POST",
-                                         headers={"Content-Type": "application/json", "X-Artifact-Manager": "cli"})
-        try:
-            urllib.request.urlopen(request, timeout=15).close()
-        except urllib.error.HTTPError as error:
-            if error.code != 404 or not isinstance(info.get("pid"), int):
-                raise
-            # A server from before `restart` existed has no shutdown endpoint; stop it by the pid it reports.
-            import os
-            import signal
-            os.kill(info["pid"], signal.SIGTERM)
-        deadline = time.monotonic() + 15
-        while running(args.port):
-            if time.monotonic() > deadline:
-                sys.exit(f"artifact-manager: the server on port {args.port} (pid {info.get('pid')}) did not stop.")
-            time.sleep(0.2)
-        print(f"Stopped the server on port {args.port} (pid {info.get('pid')}).", flush=True)
+        stop(args.port, info)
         if args.repo is None and info.get("repo"):
             args.repo = Path(info["repo"])   # keep the repository it was reviewing unless --repo says otherwise
     serve(args, parser)
@@ -116,31 +126,41 @@ def repos_command(args, parser):
     if not running(args.port):
         sys.exit(f"artifact-manager: no server on port {args.port}. Start it with `artifact-manager`.")
     if args.remove:
-        control(args.port, "DELETE", "/api/repos?slug=" + urllib.request.quote(args.remove))
+        control(args.port, "DELETE", "/api/repos?slug=" + urllib.parse.quote(args.remove))
     with urllib.request.urlopen(f"http://127.0.0.1:{args.port}/api/repos", timeout=5) as response:
         for repo in json.load(response):
             print("%-20s %s" % (repo["slug"] or "(primary)", repo["path"]))
 
 
+def add_server_options(parser):
+    """The options of `serve`, which `restart` shares."""
+    parser.add_argument("--port", type=int, default=8877, help="loopback HTTP port (default: 8877)")
+    parser.add_argument("--workspace", type=Path, default=Path.home() / ".artifact-manager",
+                        help="local data directory (default: ~/.artifact-manager)")
+    parser.add_argument("--repo", type=Path, default=None,
+                        help="Git checkout to review "
+                             "(default: current directory; for restart, the one being reviewed)")
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="artifact-manager", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    subparsers = parser.add_subparsers(dest="cmd", metavar="{serve,restart,repos,watch,comment,guide}")
-    s = subparsers.add_parser("serve", help="run the local server (the default)")
-    s.add_argument("--port", type=int, default=8877, help="loopback HTTP port (default: 8877)")
-    s.add_argument("--workspace", type=Path, default=Path.home() / ".artifact-manager",
-                   help="local data directory (default: ~/.artifact-manager)")
-    s.add_argument('--repo', type=Path, default=None,
-                   help='Git checkout to review (default: current directory; for restart, the one being reviewed)')
-    s.set_defaults(run=serve)
-    r = subparsers.add_parser("restart", help="restart the server with this checkout's code, on the same port")
-    for action in s._actions[1:]:
-        r._add_action(action)
-    r.set_defaults(run=restart)
-    g = subparsers.add_parser("repos", help="list the repositories the server reviews, or remove one")
-    g.add_argument("--port", type=int, default=8877)
-    g.add_argument("--remove", metavar="SLUG", help="stop reviewing this repository")
-    g.set_defaults(run=repos_command)
+    subparsers = parser.add_subparsers(dest="cmd", metavar="{%s}" % ",".join(COMMANDS))
+
+    serve_parser = subparsers.add_parser("serve", help="run the local server (the default)")
+    add_server_options(serve_parser)
+    serve_parser.set_defaults(run=serve)
+
+    restart_parser = subparsers.add_parser("restart",
+                                           help="restart the server with this checkout's code, on the same port")
+    add_server_options(restart_parser)
+    restart_parser.set_defaults(run=restart)
+
+    repos_parser = subparsers.add_parser("repos", help="list the repositories the server reviews, or remove one")
+    repos_parser.add_argument("--port", type=int, default=8877)
+    repos_parser.add_argument("--remove", metavar="SLUG", help="stop reviewing this repository")
+    repos_parser.set_defaults(run=repos_command)
+
     agent.add_parsers(subparsers)
     return parser
 
