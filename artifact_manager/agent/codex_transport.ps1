@@ -96,7 +96,7 @@ $request = [Console]::In.ReadToEnd() | ConvertFrom-Json
 $connection = [ArtifactCodexConnection]::new($SocketPath)
 try {
     $null = Invoke-CodexRpc $connection 1 'initialize' @{
-        clientInfo = @{ name = 'artifact_manager'; version = '0.2.0' }
+        clientInfo = @{ name = 'artifact_manager'; version = '0.1.3' }
     }
     $connection.Notify('{"method":"initialized"}')
     $result = Invoke-CodexRpc $connection 2 'thread/read' @{ threadId = $ThreadId; includeTurns = $false }

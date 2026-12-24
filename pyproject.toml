@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "artifact-manager"
-version = "0.2.0"
+version = "0.1.3"
 description = "Review agent-generated work in a local browser, with comments your coding agent can read and answer."
 readme = "README.md"
 license = "MIT"
