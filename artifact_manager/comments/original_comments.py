@@ -75,10 +75,10 @@ def _query_page(docs, query):
 
 
 def _find(comments, docs, root):
-    for doc in docs:
-        roots, owners = _threads(comments, docs, doc)
-        if root in roots:
-            return doc, roots, owners
+    page = comments.page_of_thread(root)
+    for doc, key in docs.items():
+        if key == page:
+            return doc, *_threads(comments, docs, doc)
     raise LookupError("root comment not found")
 
 
@@ -120,7 +120,7 @@ def _add_message(comments, docs, doc, root, owners, data):
     if sum(bool(target) for target in (root, quote, item)) > 1:
         raise ValueError("choose one comment target")
     author = text_field(data, "author", 80) or "Reviewer"
-    agent = data.get("agent") is True or author == "Claude"
+    agent = data.get("agent") is True
     row = comments.add(docs[doc], dict(body=body, author=author, agent=agent,
                                        parent=parent or root, quote=quote, item=item, start=data.get("start")),
                        reply_once_in=root if reply_to else None)
@@ -135,7 +135,9 @@ def _comments(handler, method, root, query, comments, docs):
     data = handler._payload() if method in ("POST", "PATCH") else {}
     if method == "GET":
         if "doc" not in query:
-            return 200, [thread for doc in docs for thread in _roots(comments, docs, doc).values()]
+            commented = set(comments.pages(""))
+            return 200, [thread for doc, key in docs.items() if key in commented
+                         for thread in _roots(comments, docs, doc).values()]
         return 200, list(_roots(comments, docs, _doc(docs, query["doc"][0])).values())
     if not root:
         if "doc" not in data:

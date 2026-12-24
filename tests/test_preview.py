@@ -4,6 +4,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -104,6 +105,49 @@ class PreviewTests(unittest.TestCase):
         confluence, = [t for t in catalog['templates'] if t['id'] == 'confluence-doc']
         self.assertEqual([p['title'] for p in confluence['pages']], ['Sample page'])
 
+    def test_templates_are_read_again_only_when_they_change(self):
+        folder = self.root / 'templates' / 'notes'
+        folder.mkdir(parents=True)
+
+        def write(pages, group='Alpha'):
+            for page in pages:
+                (folder / f'{page}.html').write_text(f'<body data-group="{group}"><p>{page}</p></body>', encoding='utf-8')
+            (folder / 'template.json').write_text(json.dumps({'name': 'Notes', 'version': 1, 'pages': [
+                {'id': page, 'title': page.title(), 'file': f'{page}.html'} for page in pages]}), encoding='utf-8')
+
+        def notes():
+            return {p['title']: p['group'] for p in self.call('/api/pages') if p['doc'].startswith('notes--')}
+
+        names = [f'page-{i}' for i in range(40)]
+        write(names)
+        with patch.object(Catalog, '_load_pages', side_effect=Catalog._load_pages) as load:
+            self.assertEqual(len(notes()), 40)
+            self.assertEqual(load.call_count, 5)  # each template folder once, however many pages it has
+            for path in ('/api/pages', '/api/comments', '/api/leases', '/pages/notes/page-1.html', '/api/catalog'):
+                self.request(path)
+            self.assertEqual(load.call_count, 5)
+        # Every change shows on the next request: a page's group (same file size), a new page, a removed one.
+        write(names, group='Bravo')
+        self.assertEqual(set(notes().values()), {'Bravo'})
+        (folder / 'page-3.html').write_text('<body data-group="Gamma"></body>', encoding='utf-8')
+        self.assertEqual(notes()['Page-3'], 'Gamma')
+        write([*names, 'extra'])
+        self.assertIn('Extra', notes())
+        (folder / 'page-7.html').unlink()
+        self.assertEqual(notes(), {})
+        self.assertIn('missing', self.call('/api/catalog')['warnings'][0]['error'])
+        write(names[:2])
+        self.assertEqual(list(notes()), ['Page-0', 'Page-1'])
+        # A folder whose state can't be told is read every time, never served from an old result.
+        with patch('artifact_manager.catalog.os.scandir', side_effect=PermissionError):
+            self.catalog.discover()
+            (folder / 'page-0.html').write_text('<body data-group="Delta"></body>', encoding='utf-8')
+            self.assertEqual(notes()['Page-0'], 'Delta')
+        for file in folder.iterdir():
+            file.unlink()
+        folder.rmdir()
+        self.assertEqual((notes(), self.call('/api/catalog')['warnings']), ({}, []))
+
     def test_template_options(self):
         pack = self.root / 'templates' / 'checklist'
         pack.mkdir(parents=True)
@@ -178,10 +222,13 @@ class PreviewTests(unittest.TestCase):
         with db:
             db.execute('CREATE TABLE comments(id TEXT PRIMARY KEY, page TEXT, parent TEXT, author TEXT, body TEXT, quote TEXT, item TEXT, created TEXT, resolved INTEGER DEFAULT 0)')
             db.execute("INSERT INTO comments(id,page,body) VALUES('old','p','saved')")
+            db.execute("INSERT INTO comments(id,page,author,body) VALUES('reply','p','Claude','from the agent')")
         db.close()
-        record, = Comments(path).list('p')
+        record, reply = Comments(path).list('p')
         self.assertEqual(record['body'], 'saved')
         self.assertIsNone(record['start'])
+        # Before messages recorded whether an agent wrote them, only the name could tell.
+        self.assertEqual((record['agent'], reply['agent']), (False, True))
 
     def test_delete_thread(self):
         doc, other = 'artifact-template-1--sample', 'sample'

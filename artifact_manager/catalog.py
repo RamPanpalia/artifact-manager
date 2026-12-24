@@ -1,5 +1,6 @@
 """Discover and validate declarative template packs."""
 import json
+import os
 import re
 from pathlib import Path
 
@@ -15,9 +16,29 @@ def _read_manifest(folder):
     return json.loads((folder / "template.json").read_text(encoding="utf-8"))
 
 
+def _state(root):
+    """What tells whether anything in a templates folder changed: every file's name, time and size."""
+    if not root.is_dir():
+        return None
+    state = []
+    try:
+        with os.scandir(root) as folders:
+            for folder in folders:
+                if not folder.is_dir():
+                    continue
+                with os.scandir(folder) as files:
+                    stats = [(file.name, file.stat(follow_symlinks=False)) for file in files]
+                state.append((folder.name, folder.is_symlink(),
+                              sorted((name, stat.st_mtime_ns, stat.st_size) for name, stat in stats)))
+    except OSError:
+        return object()  # a folder that can't be read, or is changing: equal to nothing, so read it again
+    return sorted(state)
+
+
 class Catalog:
     def __init__(self, custom_root):
         self.custom_root = Path(custom_root)
+        self._found = None  # the state of both folders, and what discover() found in them
 
     def _load_pack(self, folder):
         if not IDENTIFIER.fullmatch(folder.name):
@@ -73,6 +94,18 @@ class Catalog:
         return self._load_pack(folder)
 
     def discover(self):
+        """The template packs by id, and the errors of invalid ones.
+
+        Every request asks, so the folders are read again only after a change; until then the result is
+        the same object. Taking the state first means a change during the read is seen the next time.
+        """
+        state = (_state(BUILTINS), _state(self.custom_root))
+        found = self._found
+        if found is None or found[0] != state:
+            found = self._found = (state, self._read())
+        return found[1]
+
+    def _read(self):
         packs, errors = {}, []
         for root in (BUILTINS, self.custom_root):
             if not root.is_dir():
@@ -95,13 +128,3 @@ class Catalog:
              "pages": [{"id": page, "title": title} for page, (title, _) in pages.items()]}
             for key, (name, version, pages, options) in packs.items()
         ], "warnings": errors}
-
-    def document(self, template, page):
-        packs, _ = self.discover()
-        if template not in packs:
-            return None
-        _, _, pages, _ = packs[template]
-        if page not in pages:
-            return None
-        _, path = pages[page]
-        return path

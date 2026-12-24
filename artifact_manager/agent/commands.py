@@ -20,6 +20,7 @@ Each artifact (page) is answered by one session; one session can watch many.
 
 All take --port (default: the PORT environment variable, else 8877).
 """
+import http.client
 import json
 import os
 from pathlib import Path
@@ -33,6 +34,8 @@ import uuid
 
 DEFAULT_PORT = int(os.environ.get("PORT", "8877"))
 RENEW_EVERY = 10  # seconds between lease renewals; the server drops a lease after 60
+# What a request raises when the server is down, too slow, or cuts its answer short.
+UNREACHABLE = (OSError, http.client.HTTPException, ValueError)
 
 
 def say(line):
@@ -40,8 +43,16 @@ def say(line):
     print(line, flush=True)
 
 
+def error_text(status, result):
+    return "error %d: %s" % (status, result.get("error", result))
+
+
 def exit_with_error(status, result):
-    sys.exit("error %d: %s" % (status, result.get("error", result)))
+    sys.exit(error_text(status, result))
+
+
+def exit_unreachable(error):
+    sys.exit("comments server unreachable: %s" % error)
 
 
 class Client:
@@ -61,9 +72,19 @@ class Client:
 
     def ok(self, method, path, body=None):
         """The JSON of a successful request; exits with the server's error otherwise."""
-        status, result = self.call(method, path, body)
+        try:
+            status, result = self.call(method, path, body)
+        except UNREACHABLE as error:
+            exit_unreachable(error)
         if status >= 400:
             exit_with_error(status, result)
+        return result
+
+    def poll(self, path):
+        """The JSON at `path`, for a caller that waits out an outage; an error answer is one too."""
+        status, result = self.call("GET", path)
+        if status >= 400:
+            raise OSError(error_text(status, result))
         return result
 
 
@@ -81,7 +102,8 @@ def agent_author():
 
 
 def is_agent(message):
-    return message.get("agent") is True or message.get("author") == "Claude"
+    """Whether an agent wrote it: these commands say so when they post. A person may have any name."""
+    return message.get("agent") is True
 
 
 def has_agent_reply(comment):
@@ -196,10 +218,27 @@ def watch(client, group, session, take_over, once=False, codex=None, docs=()):
         finally:
             sys.exit(0)
 
-    names = wanted(client.ok("GET", "/api/pages"))
-    if not names:
-        sys.exit("Nothing to watch: no pages in group %r. Name artifacts with --doc." % group)
-    status, result = claim(names, take_over)
+    down = False
+
+    def wait_out(error):
+        """Report an outage once, then wait before the next try; --once stops instead."""
+        nonlocal down
+        if once:
+            exit_unreachable(error)
+        if not down:
+            say("comments server unreachable: %s" % error)
+            down = True
+        time.sleep(2)
+
+    while True:
+        try:
+            names = wanted(client.poll("/api/pages"))
+            if not names:
+                sys.exit("Nothing to watch: no pages in group %r. Name artifacts with --doc." % group)
+            status, result = claim(names, take_over)
+            break
+        except UNREACHABLE as error:
+            wait_out(error)
     if status == 409:
         for doc, lease in result["held"].items():
             say("ARTIFACT HELD %s is watched by session %s (active %ss ago)" % (doc, lease["session"], lease["age"]))
@@ -217,34 +256,34 @@ def watch(client, group, session, take_over, once=False, codex=None, docs=()):
     signal.signal(signal.SIGINT, release)
 
     seen, reported, skipped = set(), set(), set()
-    down, renewed = False, time.time()
+    renewed = time.time()
     while True:
+        renewal = None
         try:
-            pages = client.call("GET", "/api/pages")[1]
+            pages = client.poll("/api/pages")
+            comments = client.poll("/api/comments")
             if time.time() - renewed >= RENEW_EVERY:
                 status, result = claim(wanted(pages), partial=True)
                 if status < 400:
-                    held = report_lease_changes(result, held, skipped)
-                    if not held:
-                        say("LOST every artifact; stopping.")
-                        sys.exit(3)
+                    renewal = result
                 renewed = time.time()
-            comments = client.call("GET", "/api/comments")[1]
-            if down:
-                say("server back up")
-                down = False
-            if codex:
-                codex.deliver(comments, set(held))
-            else:
-                print_new_events(comments, held, seen, reported)
-            if once:
-                release()
-        except SystemExit:
-            raise
-        except Exception as error:
-            if not down:
-                say("comments server unreachable: %s" % error)
-                down = True
+        except UNREACHABLE as error:
+            wait_out(error)
+            continue
+        if down:
+            say("server back up")
+            down = False
+        if renewal:
+            held = report_lease_changes(renewal, held, skipped)
+            if not held:
+                say("LOST every artifact; stopping.")
+                sys.exit(3)
+        if codex:
+            codex.deliver(comments, set(held))
+        else:
+            print_new_events(comments, held, seen, reported)
+        if once:
+            release()
         time.sleep(2)
 
 
@@ -406,10 +445,7 @@ def run_comment(args, parser):
 
 def run_guide(args, parser):
     package = Path(__file__).parent.parent
-    text = Path(__file__).with_name("guide.md").read_text(encoding="utf-8").rstrip()
-    # A console that can't show a character (e.g. cp1252 on Windows) gets a "?" rather than a crash.
-    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
-    print(text.encode(encoding, "replace").decode(encoding))
+    print(Path(__file__).with_name("guide.md").read_text(encoding="utf-8").rstrip())
     print("\n## Paths on this machine\n")
     print("- Bundled templates (copy pages from here): %s" % (package / "templates"))
     print("- Your templates (add your own here): %s" % (Path.home() / ".artifact-manager" / "templates"))

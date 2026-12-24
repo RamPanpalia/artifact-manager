@@ -82,7 +82,7 @@ artifact-manager comment resolve <comment-id>                      # only when t
 artifact-manager comment list [<doc>]
 ```
 
-Replies are posted under your model's maker (Claude, OpenAI) or as Agent. Set `ARTIFACT_MANAGER_AGENT` to choose the name.
+Replies are posted under your model's maker (Claude, OpenAI) or as Agent. Set `ARTIFACT_MANAGER_AGENT` to choose the name. What makes a message an agent's is that this command posted it, not its name: a person called Claude is still a person.
 
 ## 4. PR review pages
 

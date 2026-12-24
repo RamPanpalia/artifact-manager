@@ -4,11 +4,14 @@ import json
 import os
 from pathlib import Path
 import queue
+import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +25,8 @@ class AgentCommandTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.server = make_server(0, Catalog(Path(tmp.name) / 'templates'), Comments(Path(tmp.name) / 'c.db'))
+        self.catalog, self.comments = Catalog(Path(tmp.name) / 'templates'), Comments(Path(tmp.name) / 'c.db')
+        self.server = make_server(0, self.catalog, self.comments)
         self.server.RequestHandlerClass.log_message = lambda *args: None
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -38,15 +42,19 @@ class AgentCommandTests(unittest.TestCase):
             return json.load(response)
 
     def cli(self, *args):
-        result = subprocess.run([sys.executable, '-m', 'artifact_manager', *args], capture_output=True, text=True,
-                                env=self.env, timeout=30)
+        result = self.run_cli(*args)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
+
+    def run_cli(self, *args, **env):
+        return subprocess.run([sys.executable, '-m', 'artifact_manager', *args], capture_output=True, encoding='utf-8',
+                              env={**self.env, **env}, timeout=30)
 
     def watcher(self, *args):
         args = args if '--doc' in args else ('--group', 'Samples', *args)
         process = subprocess.Popen([sys.executable, '-u', '-m', 'artifact_manager', 'watch',
-                                    '--port', self.port, *args], stdout=subprocess.PIPE, text=True, env=self.env)
+                                    '--port', self.port, *args], stdout=subprocess.PIPE, encoding='utf-8',
+                                   env=self.env)
         lines = queue.Queue()
         threading.Thread(target=lambda: [lines.put(line.rstrip('\n')) for line in process.stdout], daemon=True).start()
         self.addCleanup(lambda: (process.kill(), process.wait(), process.stdout.close()))
@@ -129,6 +137,63 @@ class AgentCommandTests(unittest.TestCase):
         self.assertIn('# Artifact Manager: guide for coding agents', guide)
         self.assertIn('artifact-manager comment reply', guide)
         self.assertIn(str(ROOT / 'artifact_manager' / 'templates'), guide)
+
+    def test_output_is_utf8_whatever_the_console_encoding(self):
+        """On Windows a piped stdout is cp1252, which can't write an emoji or most scripts."""
+        self.env['PYTHONIOENCODING'] = 'cp1252'
+        text = 'Ship it \U0001F600 \u0928\u092e\u0938\u094d\u0924\u0947'
+        waiting = self.api('/api/comments', 'POST', {'doc': 'sample', 'body': text})
+        once = self.run_cli('watch', '--doc', 'sample', '--session', 'once', '--once', '--port', self.port)
+        self.assertEqual((once.returncode, once.stdout.splitlines()[1:]), (0, [
+            f"UNHANDLED NEW COMMENT [sample] id={waiting['id']} by Reviewer on '(page)': {text}"]))
+        _, lines = self.watcher('--session', 'streaming')
+        self.assertTrue(lines.get(timeout=10).startswith('WATCHING 4'))
+        self.assertIn(text, lines.get(timeout=10))
+        self.assertIn(text, self.cli('comment', '--port', self.port, 'list', 'sample'))
+        self.assertIn('`GitHub diff \u00b7 <slug>`', self.cli('guide'))
+
+    def test_watch_outlives_a_server_that_is_down_or_failing(self):
+        with socket.socket() as free:
+            free.bind(('127.0.0.1', 0))
+            port, self.port = self.port, str(free.getsockname()[1])
+        # --once and the other commands say so and stop, without a traceback.
+        for command in (('watch', '--doc', 'sample', '--session', 'x', '--once'), ('watch', '--list'),
+                        ('comment', 'list')):
+            result = self.run_cli(command[0], '--port', self.port, *command[1:])
+            self.assertEqual((result.returncode, result.stdout), (1, ''))
+            self.assertTrue(result.stderr.startswith('comments server unreachable: '), result.stderr)
+        # A streaming watch waits for the server to start.
+        _, lines = self.watcher('--session', 'patient')
+        self.assertTrue(lines.get(timeout=15).startswith('comments server unreachable: '))
+        late = make_server(int(self.port), self.catalog, self.comments)
+        threading.Thread(target=late.serve_forever, daemon=True).start()
+        self.addCleanup(late.server_close)
+        self.addCleanup(late.shutdown)
+        self.assertTrue(lines.get(timeout=15).startswith('WATCHING 4'))
+        self.assertEqual(lines.get(timeout=15), 'server back up')
+        # An error from a running server is an outage too, and nothing posted meanwhile is lost.
+        with patch.object(Comments, 'pages', side_effect=sqlite3.OperationalError('locked')):
+            self.assertIn('unreachable: error 500', lines.get(timeout=15))
+            self.comments.add('confluence-doc/sample', dict(body='Meanwhile', author='You', parent=None, quote=None, item=None))
+        self.assertEqual(lines.get(timeout=15), 'server back up')
+        self.assertIn('by You on', lines.get(timeout=15))
+
+    def test_a_person_may_have_an_agents_name(self):
+        self.api('/api/comments', 'POST', {'doc': 'sample', 'body': 'Waiting from before'})
+        _, lines = self.watcher('--session', 'one')
+        lines.get(timeout=10)
+        self.assertIn('UNHANDLED', lines.get(timeout=10))  # its first check is done
+        for name in ('Claude', 'OpenAI', 'Codex', 'Agent'):
+            thread = self.api('/api/comments', 'POST', {'doc': 'sample', 'author': name, 'body': 'From a person'})
+            self.assertIs(thread['agent'], False)
+            self.assertIsNotNone(thread['working_at'])
+            self.assertEqual(lines.get(timeout=10), f"NEW COMMENT [sample] id={thread['id']} by {name} on '(page)': From a person")
+            # Their reply doesn't make the thread look answered; the agent's does.
+            self.api(f"/api/comments/{thread['id']}/replies", 'POST', {'author': name, 'body': 'Also this'})
+            self.assertIn(f"by {name}: Also this", lines.get(timeout=10))
+        self.assertIn('Samples \u2014 4 page(s), 5 unanswered', self.cli('watch', '--list', '--port', self.port))
+        self.cli('comment', '--port', self.port, 'reply', thread['id'], 'Done.')
+        self.assertIn('Samples \u2014 4 page(s), 4 unanswered', self.cli('watch', '--list', '--port', self.port))
 
     def test_errors_are_reported(self):
         result = subprocess.run([sys.executable, '-m', 'artifact_manager', 'comment', '--port', self.port, 'items',

@@ -128,7 +128,7 @@ class VersionTests(unittest.TestCase):
     def test_commands(self):
         def cli(*args):
             return subprocess.run([sys.executable, '-m', 'artifact_manager', 'comment', '--port', self.port, *args],
-                                  capture_output=True, text=True, timeout=30, env={**os.environ, 'PYTHONPATH': str(ROOT)})
+                                  capture_output=True, encoding='utf-8', timeout=30, env={**os.environ, 'PYTHONPATH': str(ROOT)})
 
         self.assertEqual(cli('snapshot', DOC, 'Initial version').stdout.strip(), 'saved v1')
         self.assertEqual(cli('snapshot', DOC, 'retries.html', 'As the original script').stdout.strip(), 'saved v2')

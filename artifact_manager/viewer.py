@@ -137,25 +137,29 @@ class Pages:
 
     def __init__(self, catalog):
         self.catalog = catalog
+        self._listed = (None, [])  # what the catalog found, and its entries
 
     def entries(self):
-        result = []
-        for template in self.catalog.listing()['templates']:
-            for page in template['pages']:
-                result.append(self._entry(template, page))
-        return result
+        found = self.catalog.discover()
+        listed = self._listed
+        if listed[0] is not found:  # the catalog returns the same object until a file changes
+            packs, _ = found
+            listed = self._listed = (found, [
+                self._entry(template, name, page, title, path, options)
+                for template, (name, _, pages, options) in packs.items()
+                for page, (title, path) in pages.items()])
+        return listed[1]
 
-    def _entry(self, template, page):
-        key = f"{template['id']}/{page['id']}"
-        path = self.catalog.document(template['id'], page['id'])
-        url, doc, kind = SAMPLES.get(key, (f'/pages/{key}.html', f"{template['id']}--{page['id']}", 'page'))
+    @staticmethod
+    def _entry(template, name, page, title, path, options):
+        key = f'{template}/{page}'
+        url, doc, kind = SAMPLES.get(key, (f'/pages/{key}.html', f'{template}--{page}', 'page'))
         data = path.read_bytes()
-        if template['sidebar'] == 'own' and b'/confluence.js' in data:
+        if options['sidebar'] == 'own' and b'/confluence.js' in data:
             # A Confluence-style page: the original viewer's page sidebar lists only "doc" pages.
             kind = 'doc'
-        return {'key': key, 'template': template['id'], 'url': url, 'doc': doc, 'kind': kind,
-                'title': page['title'], 'path': path, 'group': _page_group(data, template['name']),
-                'sidebar': template['sidebar'], 'comments': template['comments']}
+        return {'key': key, 'template': template, 'url': url, 'doc': doc, 'kind': kind,
+                'title': title, 'path': path, 'group': _page_group(data, name), **options}
 
     def listed(self, comments=None):
         """The pages for /api/pages and `watch`: catalog pages, then GitHub diff views that have comments.

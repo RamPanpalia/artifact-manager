@@ -36,6 +36,8 @@ class Comments:
             for name, definition in _ADDED_COLUMNS:
                 if name not in columns:
                     db.execute(f"ALTER TABLE comments ADD COLUMN {name} {definition}")
+                    if name == "agent":  # until then, only the name told an agent's messages apart
+                        db.execute("UPDATE comments SET agent=1 WHERE author='Claude'")
             db.execute("CREATE INDEX IF NOT EXISTS comments_page ON comments(page)")
             db.execute("""CREATE TABLE IF NOT EXISTS reactions (
                 comment_id TEXT NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
@@ -79,6 +81,12 @@ class Comments:
         with closing(self._connect()) as db:
             return [row[0] for row in db.execute(
                 "SELECT DISTINCT page FROM comments WHERE substr(page, 1, ?) = ? ORDER BY page", (len(prefix), prefix))]
+
+    def page_of_thread(self, key):
+        """The store key of the page a root comment is on, or None."""
+        with closing(self._connect()) as db:
+            row = db.execute("SELECT page FROM comments WHERE id=? AND parent IS NULL", (key,)).fetchone()
+        return row["page"] if row else None
 
     def list(self, page):
         with closing(self._connect()) as db:

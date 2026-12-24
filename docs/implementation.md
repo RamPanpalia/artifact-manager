@@ -7,7 +7,7 @@
 - **The API is the original one.** `comments/original_comments.py` implements the original viewer server's comment, item-status, and lease API (`/api/comments`, `/api/items`, `/api/leases`) on the SQLite store in `comments/storage.py`, so the original viewer's pages and agent scripts work unchanged. Leases are in memory, one set per server, as in the original.
 - **Confluence docs have versions.** `versions.py` implements the original server's version API (`/api/versions`, `/api/versions/published`, `/versions/<doc>/v<n>.html`), so the original history page and Changes button work on workspace pages. Each version is a copy of the page file in the same SQLite store as the comments. The bundled sample keeps its fixed history. `/diff.js` is served with a faster token diff (`web/diff-myers.js`) that gives the original's result, because the original freezes on long documents.
 - **Agents use the CLI.** `artifact-manager watch` and `artifact-manager comment` (`agent/commands.py`) are the original `watch_comments.py` and `comment.py`, packaged: same requests, same output.
-- **Templates are declarative packs.** `catalog.py` discovers the built-in packs and any in `<workspace>/templates/`, and validates their `template.json`.
+- **Templates are declarative packs.** `catalog.py` discovers the built-in packs and any in `<workspace>/templates/`, and validates their `template.json`. It reads them again only when a file in them changes, since every request needs the list of pages.
 - The original templates, prototypes and design notes are kept privately in `research/` (not published). The app has no runtime dependency on them.
 
 ## Remaining work
