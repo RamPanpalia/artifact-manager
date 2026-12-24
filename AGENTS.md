@@ -14,12 +14,13 @@ Artifact Manager serves review pages made from templates in a local browser, add
 |---|---|
 | `artifact_manager/server.py`, `catalog.py` | HTTP dispatch; template discovery and validation |
 | `artifact_manager/viewer.py` | Serves each template page, adding the overlay page list and the comments panel where the template has neither |
+| `artifact_manager/versions.py` | Saved versions of Confluence docs: the original viewer's `/api/versions`, on the same SQLite store |
 | `artifact_manager/comments/` | `storage.py`, the SQLite store; `original_comments.py`, the original docs viewer's API (`/api/comments`, `/api/items`, `/api/leases`) on it |
 | `artifact_manager/diff/` | `local_diff.py`, the working tree's changes behind the GitHub diff template, served read-only; `repos.py`, the repositories the server reviews |
 | `artifact_manager/agent/` | `commands.py` and `guide.md`: the `watch`, `comment` and `guide` commands for agents; `codex_watch.py`, watching from a Codex conversation |
 | `artifact_manager/templates/` | Bundled templates (`confluence-doc`, `artifact-template-1`, `pr-review`, `github-diff`), each folder with its pages and its own scripts and styles |
 | `artifact_manager/web/original/` | The original viewer's shared files (`confluence.js`, `confluence.css`, …) |
-| `artifact_manager/web/` | App files every template shares: `template-nav.js` (the overlay page list), `home.html`, `confluence-scroll.js` |
+| `artifact_manager/web/` | App files every template shares: `template-nav.js` (the overlay page list), `home.html`, and what `viewer.py` adds to the original scripts it serves (`confluence-scroll.js`, `diff-myers.js`) |
 | `docs/` | [Template authoring](docs/templates.md) and [implementation notes](docs/implementation.md) |
 
 ## Rules
@@ -42,6 +43,7 @@ Browser tests use Playwright with Chromium (set `PLAYWRIGHT_CHROMIUM_PATH` if it
 ```sh
 python tests/pr_review_page.py                  # PR review template
 python tests/template_defaults.py               # page list overlay, comments added to any template
+python tests/versions_page.py                   # saved versions, Changes and history of a Confluence doc
 python tests/github_diff_page.py                # GitHub diff template
 python tests/diff_comments_page.py              # line comments on the GitHub diff template
 python tests/native_page.py                     # Confluence doc vs the original (needs research/)

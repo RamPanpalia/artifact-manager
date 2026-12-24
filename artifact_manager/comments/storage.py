@@ -51,6 +51,12 @@ class Comments:
                 page TEXT NOT NULL, id TEXT NOT NULL, status TEXT NOT NULL, updated_at TEXT NOT NULL,
                 PRIMARY KEY (page, id)
             )""")
+            # A page's saved versions, numbered from 1: the page file as it was. At most one is published.
+            db.execute("""CREATE TABLE IF NOT EXISTS versions (
+                page TEXT NOT NULL, v INTEGER NOT NULL, date TEXT NOT NULL, note TEXT NOT NULL,
+                html BLOB NOT NULL, published INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (page, v)
+            )""")
 
     def _connect(self):
         db = sqlite3.connect(self.database)
@@ -169,6 +175,42 @@ class Comments:
                 ON CONFLICT(page) DO UPDATE SET title=excluded.title, body=excluded.body,
                 author=excluded.author, updated_at=excluded.updated_at""", (page, title, body, author, _now()))
         return self.description(page)
+
+    @staticmethod
+    def _versions(db, page):
+        rows = db.execute("SELECT v, date, note, published FROM versions WHERE page=? ORDER BY v", (page,)).fetchall()
+        published = next((row["v"] for row in rows if row["published"]), None)
+        return [{"v": row["v"], "date": row["date"], "note": row["note"]} for row in rows], published
+
+    def versions(self, page):
+        """The page's versions, oldest first, and the number of the published one (or None)."""
+        with closing(self._connect()) as db:
+            return self._versions(db, page)
+
+    def version(self, page, number):
+        """The page's HTML as saved in that version."""
+        with closing(self._connect()) as db:
+            row = db.execute("SELECT html FROM versions WHERE page=? AND v=?", (page, number)).fetchone()
+        if not row:
+            raise LookupError("version not found")
+        return row["html"]
+
+    def add_version(self, page, note, html):
+        """Save the next version; the page's versions as of this save, so the new one is the last."""
+        with closing(self._connect()) as db, db:
+            db.execute("""INSERT INTO versions(page, v, date, note, html)
+                SELECT ?, COALESCE(MAX(v), 0) + 1, ?, ?, ? FROM versions WHERE page=?""",
+                       (page, _now(), note, html, page))
+            return self._versions(db, page)
+
+    def publish_version(self, page, number):
+        """Mark one saved version as the published one; the page's versions as of this change."""
+        with closing(self._connect()) as db, db:
+            db.execute("UPDATE versions SET published = (v = ?) WHERE page = ?", (number, page))
+            versions, published = self._versions(db, page)
+            if published != number:  # no such version; raising undoes the update
+                raise ValueError("v must be the number of a saved version")
+            return versions, published
 
     def delete(self, page, key):
         with closing(self._connect()) as db, db:

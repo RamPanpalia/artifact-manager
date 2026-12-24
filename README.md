@@ -23,7 +23,7 @@ Open <http://127.0.0.1:8877/>. One server serves every project and every agent s
 
 The home page lists the templates; pick one to see its pages. The bundled samples:
 
-- **Confluence doc:** the original Confluence-style page, with its page sidebar, inline highlights, and sample history and comparison.
+- **Confluence doc:** the original Confluence-style page, with its page sidebar, inline highlights, and page history: saved versions, comparison, and highlighted changes.
 - **artifact-template-1:** a general sectioned document (the original design doc template), with section navigation, version switcher, and reading progress.
 - **PR review:** one page per PR. On your own PR, each item is an Issue and a Fix; on someone else's, a review comment with an optional suggestion. Each item has Copy, Resolve, Ignore, and Comment.
 
@@ -76,9 +76,9 @@ The app keeps its own data: documents, comments, and versions from the original 
 - [Template authoring](docs/templates.md)
 - [Design and next steps](docs/implementation.md)
 - Unit tests: `python -m unittest discover -s tests`
-- Browser tests (Playwright; set `PLAYWRIGHT_CHROMIUM_PATH` if needed): `tests/native_page.py`, `tests/artifact_template_1_page.py`, `tests/pr_review_page.py`, `tests/template_defaults.py`
+- Browser tests (Playwright; set `PLAYWRIGHT_CHROMIUM_PATH` if needed): `tests/native_page.py`, `tests/artifact_template_1_page.py`, `tests/pr_review_page.py`, `tests/template_defaults.py`, `tests/versions_page.py`
 
-This preview does not yet include artifact creation in the browser, saving new revision snapshots, or publishing. Sample versions are bundled; they are not a workspace version store.
+This preview does not yet include artifact creation in the browser or publishing. Versions are saved for Confluence docs only, by the agent (`artifact-manager comment snapshot`).
 
 ## License
 

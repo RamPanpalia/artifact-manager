@@ -66,7 +66,7 @@ artifact-manager comment reply <thread-id> --to-comment <comment-id> --author Co
 ## 3. Handle each comment
 
 - **A question gets an answer, not an edit.** Answer briefly in the thread. If the answer suggests a change, propose it in the same reply and wait.
-- **A clear request is applied directly** ("remove that", "rename this to X", "yes" to a change you proposed): make the change, reply briefly with what you did, and mark the comment addressed.
+- **A clear request is applied directly** ("remove that", "rename this to X", "yes" to a change you proposed): make the change, reply briefly with what you did, and mark the comment addressed. On a Confluence doc, save a version first and name it in the reply ("Done in v3: ..."); see section 7.
 - **Anything ambiguous or tentative gets a question first** ("I guess…", "can we…?", or two possible readings). Ask in the thread and wait for the answer.
 - **Check facts before stating them.** If a reply depends on code, read it first. If something is your inference rather than a source, say so.
 - **Keep replies short:** 2 to 4 sentences, no tables or recaps.
@@ -128,7 +128,22 @@ Every page belongs to the template it was made from, and is served at `http://12
 2. List the page in that folder's `template.json`, which holds only the pages you added: `{"pages": [{"id": "<page>", "title": "...", "file": "<page>.html"}]}`. Add to the list if the file exists; page ids must not repeat the template's own (`sample`, `self`, ...). The template's name and settings come from the bundled template.
 3. Set its group with `data-group` on `<body>`, and write the content. Pages are written as plain HTML; the app adds the page list and the comments panel.
 4. Give the user the link: `http://127.0.0.1:8877/pages/<template>/<page>.html`. Its comment id (`<doc>` above) is `<template>--<page>`.
+5. Save a Confluence doc as v1: `artifact-manager comment snapshot <doc> "Initial version"` (section 7).
 
 Make a new template folder (with `name`, `version`, and its own pages in `template.json`) only when the user asks for a new kind of page, not for a new artifact.
 
 The format of each template's content (sections, item lines, version panes) is described in a comment at the top of its page files.
+
+## 7. Versions of a Confluence doc
+
+Each approved round of changes to a page made from `confluence-doc` becomes one new version, like Confluence's page history:
+
+```sh
+artifact-manager comment snapshot <doc> "<one line saying what changed>"   # prints "saved v3"
+artifact-manager comment published <doc> <version>                         # after publishing that version to Confluence
+```
+
+- Save one version per round, not per edit, after editing the page. To undo something, make the change again and save a new version; saved versions are never edited.
+- The page's header links to its history, `http://127.0.0.1:8877/history.html?doc=<doc>` (`&v=2` to view a version, `&v=1&compare=2` to compare two).
+- The page's **Changes** button highlights what changed in the latest version, or since it if the page has unsaved edits. Once a version is recorded as published, it shows everything since that one. Add `?changes` to the page's link to open it that way.
+- The bundled sample's history is fixed. Pages from other templates have no saved versions.

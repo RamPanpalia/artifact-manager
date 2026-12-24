@@ -15,6 +15,8 @@ Each artifact (page) is answered by one session; one session can watch many.
     artifact-manager comment list [doc]
     artifact-manager comment status <doc> <open|requested|changed|resolved|ignored> <item_id>...
     artifact-manager comment items <doc>
+    artifact-manager comment snapshot <doc> "<note>"        # save the page as its next version
+    artifact-manager comment published <doc> <version>      # which version is on Confluence ("Changes" compares with it)
 
 All take --port (default: the PORT environment variable, else 8877).
 """
@@ -293,6 +295,14 @@ def comment(client, command, args):
         states = client.ok("GET", "/api/items?doc=%s" % urllib.parse.quote(args.doc))
         for item_id, state in sorted(states.items(), key=lambda kv: (len(kv[0]), kv[0])):
             print("%s %s (%s)" % (item_id, state["status"], state["updated_at"]))
+    elif command == "snapshot":
+        body = {"doc": args.doc, "note": args.note}
+        if args.file:
+            body["file"] = args.file
+        print("saved v%d" % client.ok("POST", "/api/versions", body)["versions"][-1]["v"])
+    elif command == "published":
+        saved = client.ok("POST", "/api/versions/published", {"doc": args.doc, "v": args.version})
+        print("published = v%d" % saved["published"])
 
 
 def add_parsers(subparsers):
@@ -346,6 +356,13 @@ def add_parsers(subparsers):
     status.add_argument("status", choices=("open", "requested", "changed", "resolved", "ignored"))
     status.add_argument("ids", nargs="+")
     commands.add_parser("items", help="show review item statuses").add_argument("doc")
+    snapshot = commands.add_parser("snapshot", help="save a Confluence-style page as its next version")
+    snapshot.add_argument("doc")
+    snapshot.add_argument("file", nargs="?", help="the page's file name, as the original script takes it (optional)")
+    snapshot.add_argument("note", help="one line saying what changed")
+    published = commands.add_parser("published", help="record which saved version is on Confluence")
+    published.add_argument("doc")
+    published.add_argument("version", type=int)
     comment_parser.set_defaults(run=run_comment)
 
     guide_parser = subparsers.add_parser(

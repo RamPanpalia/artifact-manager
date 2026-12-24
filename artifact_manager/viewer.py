@@ -96,12 +96,6 @@ _GROUP_STYLE = ('<style>.c-head>.am-group-slot{position:absolute;top:11px;right:
 DIFF_DOC, DIFF_KEY = 'github-diff--local', 'github-diff/local'
 _DIFF_TARGET = re.compile(r'github-diff--local@([A-Za-z0-9][A-Za-z0-9._~-]{0,103})')
 
-# The sample's earlier versions, as the original viewer's history lists them.
-_SAMPLE_VERSIONS = {'doc': 'sample', 'group': 'Samples', 'title': 'Sample page', 'kind': 'doc',
-                    'file': 'pages/confluence-doc/sample.html', 'versions': [
-                        {'v': 1, 'date': '2026-01-01T12:00:00Z', 'note': 'Initial sample'},
-                        {'v': 2, 'date': '2026-01-02T12:00:00Z', 'note': 'Update the introduction'}]}
-
 
 def diff_group(group, target):
     """The group of a GitHub diff view: another repository's views ("shop.br.x") get "<group> · shop"."""
@@ -312,9 +306,15 @@ def _confluence_js():
     return (WEB / 'confluence-scroll.js').read_bytes() + b'\n' + script
 
 
+def _diff_js():
+    """The original viewer's diff script, with its token diff made fast enough for long documents."""
+    script = (ASSETS / 'diff.js').read_bytes()
+    start, end = script.index(b'  function myers('), script.index(b'  function balanced(')
+    return script[:start] + (WEB / 'diff-myers.js').read_bytes() + script[end:]
+
+
 def _is_page_request(path):
-    return (path in ('/', '/api/pages', '/api/versions') or path.startswith(('/content/', '/versions/'))
-            or path.endswith('.html'))
+    return path in ('/', '/api/pages') or path.startswith('/content/') or path.endswith('.html')
 
 
 def _requested_key(path, query):
@@ -339,6 +339,8 @@ def serve(handler, path, query, pages, comments=None):
     if path in STATIC:
         if path == '/confluence.js':
             asset = _confluence_js()
+        elif path == '/diff.js':
+            asset = _diff_js()
         else:
             asset = (ASSETS / path[1:]).read_bytes()
         handler._send(200, asset, _media(path), POLICY if path.endswith('.html') else None)
@@ -361,19 +363,8 @@ def serve(handler, path, query, pages, comments=None):
     elif path in by_url:
         entry = by_url[path]
         handler._send(200, decorate(entry['path'].read_bytes(), entry), MEDIA['html'], POLICY)
-    elif path in ('/versions/sample/v1.html', '/versions/sample/v2.html'):
-        entry = by_key['confluence-doc/sample']
-        page = entry['path'].read_bytes()
-        if path.endswith('/v1.html'):
-            page = page.replace(b'formatting and review controls', b'formatting')
-        handler._send(200, decorate(page, entry), MEDIA['html'], POLICY)
     elif path == '/api/pages':
         handler._json(200, pages.listed(comments))
-    elif path == '/api/versions' and query.get('doc') == ['sample']:
-        handler._json(200, _SAMPLE_VERSIONS)
-    elif path == '/api/versions' and query.get('doc', [''])[0] in {entry['doc'] for entry in entries}:
-        # Like the original server for a page without saved versions.
-        handler._json(200, {'doc': query['doc'][0], 'file': None, 'versions': []})
     else:
         return False
     return True
