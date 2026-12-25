@@ -32,6 +32,8 @@ Write the page as it should look on its own. The app adds only what the template
 | `"sidebar"` | `"overlay"` | A button in the top-left corner opens an overlay sidebar listing the template's pages, with a link to all templates. Set `"own"` when the template has its own page sidebar (the Confluence doc does). |
 | `"comments"` | `"text"` | Adds the comments panel on the right. Readers select any text and click **Comment**. Set `"items"` when the template has its own way of commenting, like the PR review template: comments then belong to items, and the page provides `window.cfItems` and a way to call `window.cfComment(itemId)` (see `artifact_manager/templates/pr-review/self.html`). |
 
+Every page can be searched, and opens the search window with Ctrl+Shift+F. Its text is what the page file contains, except `<nav>` elements, elements with the `hidden` attribute, and text that a script adds.
+
 The comments panel is the original viewer's comments-only mode (`/comments-only.css` and `/confluence.js`). Its styles load in a lower cascade layer, so the page's own CSS always wins and the page looks exactly as it does standalone. A page that already includes `/confluence.js` keeps its own panel markup and is served as is.
 
 ## Bundled templates

@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import versions, viewer
+from . import search, versions, viewer
 from .comments import original_comments
 from .diff.repos import Repos
 
@@ -46,6 +46,7 @@ def make_server(port, catalog, comments, repo=None, repos=None):
     repos = repos or Repos(Path(repo or Path.cwd()))
     repo = repos.primary
     pages = viewer.Pages(catalog)
+    searcher = search.Search(pages)
     leases = original_comments.Leases()
 
     class Handler(BaseHTTPRequestHandler):
@@ -149,6 +150,8 @@ def make_server(port, catalog, comments, repo=None, repos=None):
                 if original_comments.handle(self, method, path, query, comments, pages, leases):
                     return
                 if versions.handle(self, method, path, query, comments, pages):
+                    return
+                if search.handle(self, method, path, query, searcher, comments):
                     return
                 if method == "GET":
                     handled = self._serve_get(path, query)

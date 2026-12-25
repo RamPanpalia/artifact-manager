@@ -50,6 +50,17 @@ class AgentCommandTests(unittest.TestCase):
         return subprocess.run([sys.executable, '-m', 'artifact_manager', *args], capture_output=True, encoding='utf-8',
                               env={**self.env, **env}, timeout=30)
 
+    def test_search(self):
+        out = self.cli('search', 'delivery', 'KEY', '--port', self.port)
+        self.assertEqual(out.splitlines(), [
+            '1 artifact(s) match', 'Self-review: digest delivery — Samples',
+            f'    http://127.0.0.1:{self.port}/pages/pr-review/self.html', '    pr-review--self',
+            '    Reuse a delivery key for each recipient and issue.'])
+        self.assertEqual(self.cli('search', 'zebra', '--port', self.port), '0 artifact(s) match\n')
+        failed = self.run_cli('search', 'x' * 201, '--port', self.port)
+        self.assertEqual((failed.returncode, failed.stderr.strip()),
+                         (1, 'error 400: a search can have at most 200 characters'))
+
     def watcher(self, *args):
         args = args if '--doc' in args else ('--group', 'Samples', *args)
         process = subprocess.Popen([sys.executable, '-u', '-m', 'artifact_manager', 'watch',

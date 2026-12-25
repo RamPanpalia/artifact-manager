@@ -15,6 +15,12 @@
 .kind:hover{text-decoration:none;border-color:var(--link);box-shadow:var(--shadow)}
 .kind b{font-size:1.1rem}
 .kind span{color:var(--faint);font-size:14px}
+.find{display:flex;align-items:center;gap:10px;width:100%;height:44px;margin:0 0 24px;padding:0 14px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--faint);font:inherit;text-align:left;cursor:text}
+.find:hover{border-color:var(--link)}
+.find:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.find svg{flex:none;width:16px;height:16px}
+.find span{flex:1}
+.find kbd{flex:none;font-family:inherit;font-size:12px}
 .back{display:inline-block;margin-bottom:14px;font-size:14px}
 .grp{margin-top:26px}
 .grp h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:0 0 8px}
@@ -50,12 +56,23 @@
     return "/?page=" + encodeURIComponent(t.id) + "/" + encodeURIComponent(p.id);
   }
 
+  function searchBox() {
+    // Looks like a text box; the search window it opens (search.js) has the real one.
+    var box = h("button", { class: "find", type: "button", "aria-haspopup": "dialog" });
+    box.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.7 10.7 14 14M12 7A5 5 0 1 1 2 7a5 5 0 0 1 10 0Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+    box.appendChild(h("span", { text: "Search all artifacts" }));
+    box.appendChild(h("kbd", { text: /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘⇧F" : "Ctrl+Shift+F" }));
+    box.addEventListener("click", function () { document.dispatchEvent(new CustomEvent("am-search-open")); });
+    return box;
+  }
+
   function render() {
     home.textContent = "";
     var t = templates.filter(function (x) { return "#" + x.id === location.hash; })[0];
     if (!t) {
       home.appendChild(h("h1", { text: "Templates" }));
       home.appendChild(h("p", { class: "lead", text: "Choose a template to see its pages." }));
+      home.appendChild(searchBox());
       var cards = h("div", { class: "kinds" });
       templates.forEach(function (x) {
         cards.appendChild(h("a", { class: "kind", href: "#" + x.id },
@@ -84,5 +101,6 @@
   addEventListener("hashchange", render);
 })();
 </script>
+<script src="/search.js" defer></script>
 </body>
 </html>

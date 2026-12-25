@@ -5,6 +5,7 @@ Pages are served as their files are, plus the defaults their template does not p
 - no own page sidebar ("sidebar": "overlay"): the overlay page list (/template-nav.js);
 - no comment panel in the page: the original viewer's comments-only panel, which comments on
   selected text, or on the page's items when the template sets "comments": "items".
+Every page also gets the search window (/search.js), which shows nothing until it is opened.
 """
 import html
 import re
@@ -23,6 +24,7 @@ TEMPLATES = ROOT / 'templates'
 # The app's own files, by URL: shared ones in web/, and those of one template in its folder.
 APP_FILES = {
     '/template-nav.js': WEB / 'template-nav.js',
+    '/search.js': WEB / 'search.js',
     '/codex.svg': WEB / 'codex.svg',
     '/confluence-panel.js': TEMPLATES / 'confluence-doc' / 'confluence-panel.js',
     '/diff-sidebar.js': TEMPLATES / 'github-diff' / 'diff-sidebar.js',
@@ -39,6 +41,7 @@ _GROUP = re.compile(rb'<body[^>]*\sdata-group="([^"]*)"')
 _BODY = re.compile(r'<body\b[^>]*>', re.I)
 _CLOSE_BODY = re.compile(r'</body\s*>', re.I)
 _CLOSE_HEAD = re.compile(r'</head\s*>', re.I)
+_SEARCH = '<script src="/search.js" defer></script>\n'
 
 # The comments-only additions, as the original review template has them.
 _PANEL_HEAD = '''<style>
@@ -159,15 +162,15 @@ class Pages:
             # A Confluence-style page: the original viewer's page sidebar lists only "doc" pages.
             kind = 'doc'
         return {'key': key, 'template': template, 'url': url, 'doc': doc, 'kind': kind,
-                'title': title, 'path': path, 'group': _page_group(data, name), **options}
+                'title': title, 'path': path, 'group': _page_group(data, name), 'template_name': name, **options}
 
-    def listed(self, comments=None):
+    def listed(self, comments=None, entries=None):
         """The pages for /api/pages and `watch`: catalog pages, then GitHub diff views that have comments.
 
         Each diff view's group is the GitHub diff template's, followed by its repository's slug for a
         repository other than the server's own, so each project's agent can watch its own diffs.
         """
-        entries = self.entries()
+        entries = self.entries() if entries is None else entries
         listed = [{'file': e['url'][1:], 'title': e['title'], 'group': e['group'], 'doc': e['doc'],
                    'kind': e['kind']} for e in entries]
         diff = next((e for e in entries if e['key'] == DIFF_KEY), None)
@@ -267,22 +270,25 @@ def _group_chip(text):
     return _insert(text, head.start(), _GROUP_STYLE)
 
 
-def _add_page_list(text, entry):
-    """Load the overlay page list before the last </body>, or at the end of the page."""
-    page_id = entry['key'].split('/', 1)[1]
-    script = (f'<script src="/template-nav.js" data-template="{entry["template"]}" data-page="{page_id}" defer>'
-              '</script>\n')
+def _add_script(text, script):
+    """Load a script before the last </body>, or at the end of the page."""
     closes = list(_CLOSE_BODY.finditer(text))
     if not closes:
         return text + script
     return _insert(text, closes[-1].start(), script)
 
 
+def _add_page_list(text, entry):
+    page_id = entry['key'].split('/', 1)[1]
+    return _add_script(text, f'<script src="/template-nav.js" data-template="{entry["template"]}" '
+                             f'data-page="{page_id}" defer></script>\n')
+
+
 def decorate(page, entry):
-    """Add the overlay page list and the comment panel where the template has neither."""
+    """Add the search window, and the overlay page list and comment panel where the template has neither."""
     text = page.decode('utf-8')
     if entry['key'] == DIFF_KEY:
-        return _tag_diff_page(text, entry).encode('utf-8')
+        return _add_script(_tag_diff_page(text, entry), _SEARCH).encode('utf-8')
     if '/confluence.js' in text:
         text = _set_doc_id(text, entry['doc'])
     else:
@@ -292,7 +298,7 @@ def decorate(page, entry):
         text = text.replace('<script src="/confluence.js">', '<script src="/confluence-panel.js"></script>\n<script src="/confluence.js">', 1)
     if entry['sidebar'] == 'overlay':
         text = _add_page_list(text, entry)
-    return text.encode('utf-8')
+    return _add_script(text, _SEARCH).encode('utf-8')
 
 
 def _media(path):
@@ -345,6 +351,8 @@ def serve(handler, path, query, pages, comments=None):
             asset = _confluence_js()
         elif path == '/diff.js':
             asset = _diff_js()
+        elif path == '/history.html':
+            asset = _add_script((ASSETS / 'history.html').read_text(encoding='utf-8'), _SEARCH).encode('utf-8')
         else:
             asset = (ASSETS / path[1:]).read_bytes()
         handler._send(200, asset, _media(path), POLICY if path.endswith('.html') else None)

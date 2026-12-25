@@ -37,6 +37,16 @@ artifact-manager watch --group "<group>" --session <id>     # every page of the 
 - `LOST <doc>` means another session took that artifact over: stop replying to its comments. `SKIPPED <doc>` means a page that joined your group is already watched by another session. `WATCHING also <doc>` means you now watch a new page of your group.
 - If a watch has been quiet for hours, say so and offer to stop rather than restarting it forever.
 
+### Find an artifact
+
+When the user names a page loosely ("the retries doc"), find it by its title, group or text:
+
+```sh
+artifact-manager search checkout retries     # every word must be in it; part of a word is enough
+```
+
+It prints each match's title and group, link, comment id (`<doc>` in the other commands) and the matching line. In the browser, the user has the same search under Ctrl+Shift+F (Cmd+Shift+F on a Mac). Comments, saved versions and the code in GitHub diffs are not searched.
+
 ### Watch from an existing Codex conversation
 
 When the user asks for comments to wake an idle Codex conversation, use its exact thread UUID:

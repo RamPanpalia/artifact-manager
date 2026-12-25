@@ -1,7 +1,7 @@
 /* Overlay page list for templates without their own page sidebar.
    The server adds <script src="/template-nav.js" data-template="…" data-page="…">. A button in the
-   top-left corner opens a left sidebar listing the template's pages. It renders in a shadow root, so
-   the page's styles and this list's styles never meet.
+   top-left corner opens a left sidebar listing the template's pages, with a row that opens the search
+   window (search.js). It renders in a shadow root, so the page's styles and this list's never meet.
    Optional attributes:
    - data-mount: a selector for an element to hold the button inline, instead of the top-left corner.
    - data-diff-targets (the GitHub diff page): list what that page can review instead of the pages:
@@ -21,6 +21,8 @@
   var ICON_BRANCH = maskIcon("M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z");
   var ICON_LIST = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   var ICON_CLOSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+
+  var ICON_SEARCH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.7 10.7 14 14M12 7A5 5 0 1 1 2 7a5 5 0 0 1 10 0Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
 
   function maskIcon(path) {
     return "url(\"data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='" + path + "'/></svg>") + "\")";
@@ -53,7 +55,7 @@
     ".open-btn:hover{background:var(--side);color:var(--text)}",
     ":host(.inline){display:inline-flex;vertical-align:middle}",
     ":host(.inline) .open-btn{position:static;width:32px;height:32px;box-shadow:none}",
-    ".open-btn:focus-visible,a:focus-visible,.close:focus-visible{outline:2px solid var(--on);outline-offset:2px}",
+    ".open-btn:focus-visible,a:focus-visible,.close:focus-visible,.find:focus-visible{outline:2px solid var(--on);outline-offset:2px}",
     ".open-btn svg,.close svg{width:16px;height:16px}",
     // Clicking anywhere outside the list closes it.
     ".scrim{position:fixed;inset:0;z-index:2147483000;background:none;pointer-events:none}",
@@ -74,6 +76,12 @@
     ".close{display:flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:4px;",
     "background:none;color:var(--subtle);cursor:pointer}",
     ".close:hover{background:var(--hover);color:var(--text)}",
+    ".find{display:flex;align-items:center;gap:8px;margin:0 8px 8px;padding:6px 8px;border:0;border-radius:4px;background:none;",
+    "color:var(--subtle);font:inherit;text-align:left;cursor:pointer}",
+    ".find:hover{background:var(--hover);color:var(--text)}",
+    ".find svg{flex:none;width:16px;height:16px}",
+    ".find span{flex:1}",
+    ".find kbd{font:inherit;font-size:12px;color:var(--faint)}",
     ".label{padding:6px 16px 4px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}",
     "nav{flex:1;overflow-y:auto;padding:0 8px 12px}",
     "a{display:flex;align-items:center;gap:8px;margin:1px 0;padding:6px 8px;border-radius:4px;color:var(--subtle);text-decoration:none}",
@@ -134,6 +142,9 @@
   var list = el("nav", { "aria-label": "Pages in this template" });
   var worktrees = el("nav", { "aria-label": "Uncommitted changes by worktree" });
   var branches = el("nav", { "aria-label": "Branches" });
+  var find = el("button", { class: "find", type: "button", "aria-haspopup": "dialog", html: ICON_SEARCH });
+  find.appendChild(el("span", { text: "Search all artifacts" }));
+  find.appendChild(el("kbd", { text: /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘⇧F" : "Ctrl+Shift+F" }));
   var scrim = el("div", { class: "scrim" });
   var glass = el("div", { class: "glass" });
 
@@ -146,7 +157,7 @@
     listing = [el("div", { class: "label", text: "Pages" }), list];
   }
   var panel = el("aside", { class: "panel", id: "am-pages", role: "dialog", "aria-modal": "true", "aria-label": "Pages" },
-    [el("div", { class: "head" }, [title, closeBtn])]
+    [el("div", { class: "head" }, [title, closeBtn]), find]
       .concat(listing)
       .concat([el("div", { class: "foot" }, [el("a", { href: "/", text: "← All templates" })])]));
 
@@ -168,6 +179,10 @@
   openBtn.addEventListener("click", function () { setOpen(true); });
   closeBtn.addEventListener("click", function () { setOpen(false); });
   scrim.addEventListener("click", function () { setOpen(false); });
+  find.addEventListener("click", function () {
+    setOpen(false);
+    document.dispatchEvent(new CustomEvent("am-search-open"));
+  });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && host.classList.contains("open")) setOpen(false);
   });

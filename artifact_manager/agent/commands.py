@@ -9,6 +9,7 @@ scripts (watch_comments.py and comment.py), with the same output, so an agent's 
     artifact-manager watch --list                                # groups, pages, unanswered, who watches each
 
 Each artifact (page) is answered by one session; one session can watch many.
+    artifact-manager search <words>                              # artifacts by title, group and text
     artifact-manager guide                                                  # how agents should use all this
     artifact-manager comment reply <comment_id> "<text>" [--to-latest]
     artifact-manager comment addressed|resolve|working <comment_id>
@@ -59,21 +60,21 @@ class Client:
     def __init__(self, port):
         self.base = "http://127.0.0.1:%d" % port
 
-    def call(self, method, path, body=None):
+    def call(self, method, path, body=None, timeout=5):
         """(status, JSON) for a request; HTTP errors are returned, not raised."""
         data = json.dumps(body).encode() if body is not None else None
         request = urllib.request.Request(self.base + path, data=data, method=method,
                                          headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(request, timeout=5) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 return response.status, json.load(response)
         except urllib.error.HTTPError as error:
             return error.code, json.load(error)
 
-    def ok(self, method, path, body=None):
+    def ok(self, method, path, body=None, timeout=5):
         """The JSON of a successful request; exits with the server's error otherwise."""
         try:
-            status, result = self.call(method, path, body)
+            status, result = self.call(method, path, body, timeout)
         except UNREACHABLE as error:
             exit_unreachable(error)
         if status >= 400:
@@ -287,6 +288,22 @@ def watch(client, group, session, take_over, once=False, codex=None, docs=()):
         time.sleep(2)
 
 
+# ---------- search ----------
+
+def search(client, words):
+    """Print the artifacts that contain every word: title and group, link, comment id, and the matching line."""
+    # The first search after a start reads every page, which takes a while in a large workspace.
+    found = client.ok("GET", "/api/search?" + urllib.parse.urlencode({"q": words}), timeout=60)
+    shown = "" if found["total"] == len(found["results"]) else ", the best %d shown" % len(found["results"])
+    print("%d artifact(s) match%s" % (found["total"], shown))
+    for result in found["results"]:
+        print("%s — %s" % (result["title"], result["group"]))
+        print("    %s/%s" % (client.base, result["file"]))
+        print("    %s" % result["doc"])
+        if result["snippet"]:
+            print("    %s" % result["snippet"])
+
+
 # ---------- comment ----------
 
 MARKS = {"addressed": "addressed", "resolve": "resolved", "working": "working"}  # command -> comment field
@@ -345,7 +362,7 @@ def comment(client, command, args):
 
 
 def add_parsers(subparsers):
-    """Register the watch, comment and guide subcommands on the CLI."""
+    """Register the watch, search, comment and guide subcommands on the CLI."""
     port = dict(type=int, default=DEFAULT_PORT, help="Artifact Manager port (default: $PORT or 8877)")
 
     watch_parser = subparsers.add_parser(
@@ -369,6 +386,13 @@ def add_parsers(subparsers):
                               "(requires pwsh)")
     watch_parser.add_argument("--port", **port)
     watch_parser.set_defaults(run=run_watch)
+
+    search_parser = subparsers.add_parser(
+        "search", help="find artifacts by title, group and text",
+        description="Find the artifacts that contain every word, in any order; part of a word is enough.")
+    search_parser.add_argument("words", nargs="+")
+    search_parser.add_argument("--port", **port)
+    search_parser.set_defaults(run=run_search)
 
     comment_parser = subparsers.add_parser("comment", help="reply to comments, mark them, and set item status",
                                            description="Reply to and update comments, as an agent.")
@@ -437,6 +461,10 @@ def run_codex_watch(client, args, parser):
     except RuntimeError as error:
         sys.exit(f"Could not attach to Codex: {error}")
     return watch(client, args.group, args.session or thread_id, args.take_over, codex=codex, docs=args.doc)
+
+
+def run_search(args, parser):
+    search(Client(args.port), " ".join(args.words))
 
 
 def run_comment(args, parser):

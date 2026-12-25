@@ -5,6 +5,7 @@
     artifact-manager restart                                    restart the server with this checkout's code
     artifact-manager repos [--remove SLUG]                      the repositories the server reviews
     artifact-manager watch ...                                  for agents: stream new comments
+    artifact-manager search WORDS                               find artifacts by title, group and text
     artifact-manager comment ...                                for agents: reply and update comments
     artifact-manager guide                                      how coding agents should use it
 """
@@ -21,7 +22,7 @@ import urllib.request
 
 from .agent import commands as agent_commands
 
-COMMANDS = ("serve", "restart", "repos", "watch", "comment", "guide")
+COMMANDS = ("serve", "restart", "repos", "watch", "search", "comment", "guide")
 
 
 def running(port):

@@ -33,6 +33,8 @@ The home page lists the templates; pick one to see its pages. The bundled sample
 
 *The GitHub diff template: review your agent's changes before you commit, the way you'd review a pull request. Comment on a line or a range of lines, or suggest the exact replacement; the agent reads the thread, edits the file, and replies. Use the ☰ menu to pick what to review: a worktree's uncommitted changes, or a whole branch compared with `origin/main`.*
 
+Press **Ctrl+Shift+F** (Cmd+Shift+F on a Mac) on any page, or use the box on the home page, to search every artifact by title, group and text. Opening a result scrolls to the matching text.
+
 Document review pages have the comments panel on the right: select text and use the **Comment** button beside it, or, on a PR review, a card's **Comment** button. Templates without their own page sidebar get a button in the top-left corner that lists the template's pages. See [template authoring](docs/templates.md) to add your own.
 
 ## Use it with your coding agent
@@ -59,6 +61,7 @@ Then ask the agent, for example, "watch the comments on Samples". The commands i
 artifact-manager watch --list                                   # groups, pages, unanswered comments, who is watching
 artifact-manager watch --group "Samples" --session <id>         # one line per new comment or reply, in the background
 artifact-manager watch --group "Samples" --session <id> --once  # what is waiting, for agents that can't stream output
+artifact-manager search checkout retries                        # find artifacts by title, group and text
 artifact-manager comment reply <comment-id> "Done: ..."         # reply as the agent
 artifact-manager comment addressed <comment-id>                 # also: resolve, working, list, status, items
 ```
@@ -76,7 +79,7 @@ The app keeps its own data: documents, comments, and versions from the original 
 - [Template authoring](docs/templates.md)
 - [Design and next steps](docs/implementation.md)
 - Unit tests: `python -m unittest discover -s tests`
-- Browser tests (Playwright; set `PLAYWRIGHT_CHROMIUM_PATH` if needed): `tests/native_page.py`, `tests/artifact_template_1_page.py`, `tests/pr_review_page.py`, `tests/template_defaults.py`, `tests/versions_page.py`
+- Browser tests (Playwright; set `PLAYWRIGHT_CHROMIUM_PATH` if needed): `tests/native_page.py`, `tests/artifact_template_1_page.py`, `tests/pr_review_page.py`, `tests/template_defaults.py`, `tests/versions_page.py`, `tests/search_page.py`
 
 This preview does not yet include artifact creation in the browser or publishing. Versions are saved for Confluence docs only, by the agent (`artifact-manager comment snapshot`).
 
