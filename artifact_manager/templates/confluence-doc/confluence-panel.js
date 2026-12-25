@@ -13,6 +13,16 @@
   // Reactions being saved, as comment id + emoji.
   const busy = new Set();
 
+  // The choices show only on the message under the pointer, or reached with the keyboard; reactions
+  // already given always show. Hidden ones keep their place, so nothing moves when they appear.
+  const style = document.createElement('style');
+  style.textContent = `@media (hover: hover) {
+    .reaction-bar button:not(.given) { opacity: 0; transition: opacity .1s; }
+    :is(.c-card, .c-reply):hover:not(:has(.c-reply:hover)) > .c-actions .reaction-bar button,
+    .c-actions:has(:focus-visible) .reaction-bar button { opacity: 1; }
+  }`;
+  document.head.append(style);
+
   function author() {
     const name = (localStorage.getItem('cf-author') || '').trim();
     return name || 'You';
@@ -79,6 +89,7 @@
       const names = reactions[id]?.[emoji] || [];
       const button = bar.children[i];
       button.textContent = emoji + (names.length ? ' ' + names.length : '');
+      button.classList.toggle('given', names.length > 0);
       button.title = names.length ? names.join(', ') : 'React ' + emoji;
       button.disabled = busy.has(id + emoji);
       button.setAttribute('aria-pressed', String(names.includes(author())));

@@ -125,6 +125,47 @@ def check_codex_avatar(browser, base):
     page.close()
 
 
+def check_reactions_show_on_hover(browser, base):
+    """The emoji choices show only on the message under the pointer; reactions already given always show."""
+    page = browser.new_page(viewport={'width': 1440, 'height': 900})
+    page.goto(base + '/pages/confluence-doc/sample.html')
+    thread = page.request.post(base + '/api/comments', data={'doc': 'sample', 'body': 'Hover over me'}).json()
+    page.request.post(base + f'/api/comments/{thread["id"]}/replies', data={'author': 'You', 'body': 'A reply'})
+    page.reload()
+    page.add_style_tag(content='*{transition:none!important}')
+    card = page.locator('.c-card', has_text='Hover over me')
+    reply = card.locator('.c-reply')
+    own, nested = card.locator(':scope > .c-actions .reaction-bar button'), reply.locator('.reaction-bar button')
+
+    def check(buttons, shown):
+        for index in range(4):
+            expect(buttons.nth(index)).to_have_css('opacity', '1' if index in shown else '0')
+
+    page.mouse.move(400, 500)
+    check(own, []), check(nested, [])
+    height = card.bounding_box()['height']
+    card.locator('.c-body').first.hover()
+    check(own, range(4)), check(nested, [])
+    reply.locator('.c-body').hover()
+    check(own, []), check(nested, range(4))
+    assert card.bounding_box()['height'] == height  # nothing moves
+    nested.nth(2).click()
+    expect(nested.nth(2)).to_have_text('🎉 1')
+    page.mouse.move(400, 500)
+    check(own, []), check(nested, [2])
+    # From the keyboard they show too.
+    reply.get_by_role('button', name='Reply', exact=True).focus()
+    page.keyboard.press('Tab')
+    check(nested, range(4))
+    # A touch screen has no hover, so they always show.
+    touch = browser.new_context(viewport={'width': 1440, 'height': 900}, has_touch=True, is_mobile=True)
+    phone = touch.new_page()
+    phone.goto(base + '/pages/confluence-doc/sample.html')
+    check(phone.locator('.c-card', has_text='Hover over me').locator('.c-reply .reaction-bar button'), range(4))
+    touch.close()
+    page.close()
+
+
 def check_copied_confluence_editor_scroll(browser, base):
     page = browser.new_page(viewport={'width': 1280, 'height': 620})
     page.goto(base + '/pages/confluence-copy/demo.html')
@@ -181,6 +222,7 @@ def main():
                     base = f'http://127.0.0.1:{server.server_port}'
                     check_copied_confluence_editor_scroll(browser, base)
                     check_codex_avatar(browser, base)
+                    check_reactions_show_on_hover(browser, base)
                     check_navigation(browser, base)
                     check_unchanged(browser, base, root)
                     check_comments(browser, base)
